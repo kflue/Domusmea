@@ -102,6 +102,8 @@ Workflow rules).
 
 - GitHub Codespaces devcontainer (`.devcontainer/`): Node 24, Java 21 (for the SonarQube MCP server),
   Angular CLI installed globally. Forwarded ports: 4200 (dev server), 4000 (SSR server).
+- Docker deployment (ADR 0018): `Dockerfile` in `Domusmea/`, `docker-compose.yml` and `.env.example`
+  at the repository root. Run with `docker compose up -d` after copying `.env.example` to `.env`.
 
 ## Claude Code tooling (project-scoped)
 
