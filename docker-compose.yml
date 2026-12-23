@@ -1,0 +1,31 @@
+services:
+  domusmea:
+    build:
+      context: ./Domusmea
+      dockerfile: Dockerfile
+    container_name: domusmea
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4000}:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      DB_PATH: /app/data/domusmea.db
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Zurich}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      ALLOW_REMOTE_SETUP: ${ALLOW_REMOTE_SETUP:-false}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    volumes:
+      - domusmea-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/api/auth/session', (r) => process.exit(r.statusCode < 500 ? 0 : 1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  domusmea-data:
+    driver: local

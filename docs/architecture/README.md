@@ -87,5 +87,6 @@ reset with `npm run reset-login` (after `npm run build`), which brings back `adm
 | [0015](adr/0015-navigation-groups.md)                  | Side navigation grouped into capex and opex, Finance on top               |
 | [0016](adr/0016-subscriptions-area.md)                 | Subscriptions at `/subscriptions` with year totals; old URLs redirect     |
 | [0017](adr/0017-repairs-as-running-cost.md)            | Repairs are opex per month; capex comes only from item purchases          |
+| [0018](adr/0018-docker-containerization.md)            | Docker image and compose file for deployment; data in a named volume      |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.

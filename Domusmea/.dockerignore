@@ -1,0 +1,15 @@
+node_modules
+dist
+.angular
+coverage
+.playwright-mcp
+.git
+.gitignore
+.vscode
+.idea
+*.md
+!README.md
+Dockerfile
+docker-compose*.yml
+.env
+.data
