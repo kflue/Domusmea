@@ -31,7 +31,10 @@ import { NavPreferences } from './nav-preferences';
             </svg>
           </button>
         }
-        <a routerLink="/" class="text-xl font-semibold">{{ title }}</a>
+        <a routerLink="/" class="flex items-center gap-2 text-xl font-semibold">
+          <img src="/logo-mark.svg" alt="" class="size-7" />
+          {{ title }}
+        </a>
         @if (user(); as user) {
           <nav aria-label="Account" class="ml-auto flex items-center gap-4">
             <a
