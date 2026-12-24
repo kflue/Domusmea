@@ -13,6 +13,7 @@ import {
   sharedDataService,
   secureCookies,
   clock,
+  documentRepository,
   emailSettingsRepository,
   itemRepository,
   journalRepository,
@@ -62,6 +63,7 @@ app.use(
   createApiRouter({
     auth: authRepository,
     items: itemRepository,
+    documents: documentRepository,
     journal: journalRepository,
     subscriptions: subscriptionRepository,
     utilities: utilityRepository,

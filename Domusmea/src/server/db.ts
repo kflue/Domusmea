@@ -239,6 +239,25 @@ const MIGRATIONS: readonly Migration[] = [
      UNION ALL SELECT id, 'finance:read' FROM roles WHERE name = 'Viewer'
      UNION ALL SELECT id, 'settings:read' FROM roles WHERE name = 'Viewer'
      UNION ALL SELECT id, 'account:manage' FROM roles WHERE name = 'Viewer';`,
+  `CREATE TABLE documents (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL,
+     media_type TEXT NOT NULL CHECK (media_type IN (
+       'application/pdf', 'image/png', 'image/jpeg', 'image/webp'
+     )),
+     size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 1 AND 10485760),
+     item_id INTEGER REFERENCES items (id) ON DELETE SET NULL,
+     journal_entry_id INTEGER REFERENCES journal_entries (id) ON DELETE SET NULL,
+     content BLOB NOT NULL,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX documents_item ON documents (item_id);
+   CREATE INDEX documents_journal_entry ON documents (journal_entry_id);
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT role_id, 'documents:read' FROM role_permissions WHERE permission = 'items:read';
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT role_id, 'documents:write' FROM role_permissions WHERE permission = 'items:write';`,
 ];
 
 export const DEFAULT_DB_PATH = 'data/domusmea.db';

@@ -57,6 +57,41 @@ describe('migration 8: repairs only, purchase date required (ADR 0017)', () => {
   });
 });
 
+describe('migration 10: encrypted house-file documents (ADR 0020)', () => {
+  it('adds document links and derives document permissions from item permissions', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, 9);
+    db.exec(`INSERT INTO roles (id, name) VALUES (99, 'Custom');
+      INSERT INTO role_permissions (role_id, permission) VALUES (99, 'items:read');`);
+
+    migrate(db);
+
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 10 });
+    expect(
+      db
+        .prepare(
+          `SELECT role_id, permission FROM role_permissions
+           WHERE permission LIKE 'documents:%' ORDER BY role_id, permission`,
+        )
+        .all(),
+    ).toEqual([
+      { role_id: 1, permission: 'documents:read' },
+      { role_id: 1, permission: 'documents:write' },
+      { role_id: 2, permission: 'documents:read' },
+      { role_id: 2, permission: 'documents:write' },
+      { role_id: 3, permission: 'documents:read' },
+      { role_id: 99, permission: 'documents:read' },
+    ]);
+    expect(db.prepare('PRAGMA table_info(documents)').all()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'content', type: 'BLOB' }),
+        expect.objectContaining({ name: 'name', type: 'TEXT' }),
+      ]),
+    );
+    db.close();
+  });
+});
+
 describe('migration 9: field protection and shared access (ADR 0019)', () => {
   it('adds lookup columns, marks the default setup and seeds shared roles', () => {
     const db = new DatabaseSync(':memory:');

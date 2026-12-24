@@ -1,3 +1,4 @@
+import { PortableDocument } from './documents';
 import { Item } from './item';
 import { JournalEntry } from './journal';
 import { Subscription } from './subscription';
@@ -11,6 +12,7 @@ export interface PortableCollections {
   journal: JournalEntry[];
   subscriptions: Subscription[];
   utilities: UtilityEntry[];
+  documents: PortableDocument[];
 }
 
 export interface PortableData extends PortableCollections {
@@ -19,9 +21,13 @@ export interface PortableData extends PortableCollections {
   exportedAt: string;
 }
 
+export type RestorableSharedData = Omit<PortableData, 'documents'> & {
+  documents?: PortableDocument[];
+};
+
 export interface SharedDataRestoreInput {
   confirmation: typeof RESTORE_CONFIRMATION;
-  data: PortableData;
+  data: RestorableSharedData;
 }
 
 export type SharedDataErrorCode = 'invalid-shared-data' | 'shared-data-too-large' | 'restore-busy';

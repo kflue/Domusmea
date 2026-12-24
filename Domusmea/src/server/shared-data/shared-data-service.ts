@@ -1,15 +1,23 @@
 import { DatabaseSync } from 'node:sqlite';
-import { PortableCollections, PortableData } from '../../shared/shared-data';
+import { PortableDocument } from '../../shared/documents';
+import { PortableCollections, PortableData, RestorableSharedData } from '../../shared/shared-data';
 import { UtilityEntry } from '../../shared/utility';
+import { DataProtection } from '../crypto/data-protection';
+import { DocumentRepository } from '../documents/document-repository';
 
 export class InvalidSharedDataError extends Error {}
 
 export class SharedDataService {
+  private readonly documents: DocumentRepository;
+
   constructor(
     private readonly db: DatabaseSync,
     private readonly now: () => string,
     private readonly today: () => string,
-  ) {}
+    protection: DataProtection,
+  ) {
+    this.documents = new DocumentRepository(db, now, protection);
+  }
 
   createExport(collections: PortableCollections): PortableData {
     return {
@@ -20,7 +28,7 @@ export class SharedDataService {
     };
   }
 
-  restore(data: PortableData): void {
+  restore(data: RestorableSharedData): void {
     validateReferences(data);
     const warrantyStates = new Map(
       (
@@ -43,6 +51,9 @@ export class SharedDataService {
     try {
       this.db.exec('BEGIN');
       transaction = true;
+      if (data.documents !== undefined) {
+        this.db.exec('DELETE FROM documents');
+      }
       this.db.exec(`DELETE FROM utility_entries;
         DELETE FROM utility_bills;
         DELETE FROM subscription_price_changes;
@@ -53,6 +64,11 @@ export class SharedDataService {
       this.insertJournal(data);
       this.insertSubscriptions(data, cancellationStates);
       this.insertUtilities(data);
+      if (data.documents !== undefined) {
+        this.insertDocuments(data.documents);
+      } else {
+        this.clearDanglingDocumentLinks();
+      }
       if (this.db.prepare('PRAGMA foreign_key_check').all().length) {
         throw new InvalidSharedDataError('The shared data contains broken foreign keys.');
       }
@@ -76,7 +92,10 @@ export class SharedDataService {
     }
   }
 
-  private insertItems(data: PortableData, warrantyStates: Map<number, string | null>): void {
+  private insertItems(
+    data: RestorableSharedData,
+    warrantyStates: Map<number, string | null>,
+  ): void {
     const insert = this.db.prepare(
       `INSERT INTO items (id, name, category, purchase_date, cost_rappen, warranty_expires,
          manufacturer, model, serial_number, seller, warranty_notified_at, created_at, updated_at)
@@ -106,7 +125,7 @@ export class SharedDataService {
     }
   }
 
-  private insertJournal(data: PortableData): void {
+  private insertJournal(data: RestorableSharedData): void {
     const insert = this.db.prepare(
       `INSERT INTO journal_entries (id, date, title, cost_rappen, contractor, notes, item_id,
          created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -127,7 +146,7 @@ export class SharedDataService {
   }
 
   private insertSubscriptions(
-    data: PortableData,
+    data: RestorableSharedData,
     cancellationStates: Map<number, string | null>,
   ): void {
     const insert = this.db.prepare(
@@ -158,7 +177,7 @@ export class SharedDataService {
     }
   }
 
-  private insertUtilities(data: PortableData): void {
+  private insertUtilities(data: RestorableSharedData): void {
     const bills = groupBills(data.utilities);
     const insertBill = this.db.prepare(
       `INSERT INTO utility_bills (id, invoice_number, notes, created_at, updated_at)
@@ -188,14 +207,35 @@ export class SharedDataService {
       }
     }
   }
+
+  private insertDocuments(documents: PortableDocument[]): void {
+    for (const document of documents) {
+      const content = Buffer.from(document.contentBase64, 'base64');
+      if (content.length !== document.sizeBytes) {
+        throw new InvalidSharedDataError(`Document ${document.id} has an inconsistent size.`);
+      }
+      this.documents.insertRestored(document);
+    }
+  }
+
+  private clearDanglingDocumentLinks(): void {
+    this.db.exec(`UPDATE documents SET item_id = NULL
+      WHERE item_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM items WHERE items.id = documents.item_id
+      );
+      UPDATE documents SET journal_entry_id = NULL
+      WHERE journal_entry_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM journal_entries WHERE journal_entries.id = documents.journal_entry_id
+      );`);
+  }
 }
 
-function validateReferences(data: PortableData): void {
+function validateReferences(data: RestorableSharedData): void {
   const itemIds = uniqueIds(
     data.items.map((item) => item.id),
     'item',
   );
-  uniqueIds(
+  const journalIds = uniqueIds(
     data.journal.map((entry) => entry.id),
     'journal entry',
   );
@@ -210,6 +250,24 @@ function validateReferences(data: PortableData): void {
   for (const entry of data.journal) {
     if (entry.itemId !== null && !itemIds.has(entry.itemId)) {
       throw new InvalidSharedDataError('A journal entry refers to a missing item.');
+    }
+  }
+  if (data.documents !== undefined) {
+    uniqueIds(
+      data.documents.map((document) => document.id),
+      'document',
+    );
+    for (const document of data.documents) {
+      if (document.itemId !== null && !itemIds.has(document.itemId)) {
+        throw new InvalidSharedDataError('A document refers to a missing item.');
+      }
+      if (document.journalEntryId !== null && !journalIds.has(document.journalEntryId)) {
+        throw new InvalidSharedDataError('A document refers to a missing journal entry.');
+      }
+      const content = Buffer.from(document.contentBase64, 'base64');
+      if (content.length !== document.sizeBytes) {
+        throw new InvalidSharedDataError(`Document ${document.id} has an inconsistent size.`);
+      }
     }
   }
   for (const [billId, entries] of groupBills(data.utilities)) {

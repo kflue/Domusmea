@@ -4,6 +4,7 @@ import { routes } from './app.routes';
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from './auth/auth-guards';
+import { documentsNavTopic } from './documents/documents.nav';
 import { provideFinanceSource } from './finance/dashboard/finance-sources';
 import { financeNavTopic } from './finance/finance.nav';
 import { itemsFinanceSource } from './items/items.finance';
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     // Side navigation, in this order: ungrouped first, then each group (ADR 0008, 0015).
     provideNavTopic(financeNavTopic),
     provideNavTopic(itemsNavTopic),
+    provideNavTopic(documentsNavTopic),
     provideNavTopic(utilitiesNavTopic),
     provideNavTopic(subscriptionsNavTopic),
     provideNavTopic(journalNavTopic),

@@ -3,6 +3,7 @@ import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PortableData, RESTORE_CONFIRMATION } from '../../shared/shared-data';
+import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
 import { createSharedDataRouter } from './shared-data-router';
 import { SharedDataService } from './shared-data-service';
@@ -15,6 +16,7 @@ const EMPTY: PortableData = {
   journal: [],
   subscriptions: [],
   utilities: [],
+  documents: [],
 };
 
 describe('shared-data router', () => {
@@ -27,6 +29,7 @@ describe('shared-data router', () => {
       db,
       () => EMPTY.exportedAt,
       () => '2026-11-01',
+      testProtection(),
     );
     const app = express().use(
       '/api/settings/shared-data',
@@ -37,6 +40,7 @@ describe('shared-data router', () => {
           journal: EMPTY.journal,
           subscriptions: EMPTY.subscriptions,
           utilities: EMPTY.utilities,
+          documents: EMPTY.documents,
         }),
         today: () => '2026-11-01',
       }),

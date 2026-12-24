@@ -78,11 +78,17 @@ Workflow rules).
 - Email (SMTP server, recipients) is configured on the Settings page and stored in the database;
   sensitive fields and the SMTP password are encrypted with the required `SETTINGS_KEY` and never
   returned by the API (ADR 0006, 0019).
-- Field protection and shared data (ADR 0019): credentials, session verifiers, sign-in addresses and
-  sensitive email fields use AES-GCM in SQLite, with keyed HMAC blind indices for lookup. Shared
-  feature data stays plaintext. `/api/settings/shared-data` exports and restores only items, journal,
-  subscriptions and utilities in validated JSON; security tables and current sessions are preserved.
-  `settings:write` is required for restore; `settings:read` allows export.
+- Field protection and shared data (ADR 0019, 0020): credentials, session verifiers, sign-in
+  addresses, sensitive email fields, document names and document contents use AES-GCM in SQLite,
+  with keyed HMAC blind indices for credential lookup. Other shared feature data stays plaintext.
+  `/api/settings/shared-data` exports and restores items, journal, subscriptions, utilities and
+  documents in validated JSON; security tables and current sessions are preserved. Current exports
+  include decrypted base64 document content for transport and re-encrypt it on restore. Older
+  exports without documents preserve existing files and clear only dangling links. Export requires
+  `settings:read` and `documents:read`; restore requires `settings:write` and `documents:write`.
+- House file (ADR 0020): `/documents` stores PDF and image files up to 10 MiB each, optionally linked
+  to items and journal entries. `documents:read` and `documents:write` are derived from item
+  permissions; document names and contents are encrypted while link metadata stays queryable.
 - Money is integer Rappen (CHF), calendar dates `YYYY-MM-DD` strings (ADR 0004); format with
   `src/shared/format.ts`.
 - Subscriptions `/subscriptions` (ADR 0009, 0016; old `/finance/subscriptions` URLs redirect), API

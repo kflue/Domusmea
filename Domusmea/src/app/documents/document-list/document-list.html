@@ -1,0 +1,165 @@
+<section>
+  <div class="mb-6">
+    <h1 id="documents-heading" tabindex="-1" class="text-2xl font-semibold">Digital house file</h1>
+    <p class="mt-1 text-gray-600">
+      Manuals, invoices and photos, encrypted in SQLite and linked to your house data.
+    </p>
+  </div>
+
+  @if (error()) {
+    <p role="alert" class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      {{ error() }}
+    </p>
+  }
+  <p role="status" class="mb-4 text-green-800 empty:hidden">{{ status() }}</p>
+
+  @if (auth.can('documents:write')) {
+    <form
+      class="mb-8 grid gap-4 rounded border border-gray-300 bg-gray-50 p-4"
+      aria-labelledby="upload-heading"
+      (submit)="upload($event)"
+    >
+      <h2 id="upload-heading" class="text-lg font-medium">Upload document</h2>
+      <div>
+        <label for="document-file" class="block font-medium">File</label>
+        <input
+          id="document-file"
+          type="file"
+          class="field"
+          [attr.accept]="acceptedTypes"
+          aria-describedby="document-file-help"
+          (change)="selectFile($event)"
+        />
+        <p id="document-file-help" class="mt-1 text-sm text-gray-600">
+          PDF, PNG, JPEG or WebP, at most {{ maxDocumentMb }} MB.
+          @if (file()) {
+            Selected: {{ file()!.name }}
+          }
+        </p>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="document-item" class="block font-medium">Appliance or building part</label>
+          <select
+            id="document-item"
+            class="field"
+            [value]="itemId()"
+            (change)="itemId.set($any($event.target).value)"
+          >
+            <option value="">None</option>
+            @for (item of items(); track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="document-journal" class="block font-medium">Journal entry</label>
+          <select
+            id="document-journal"
+            class="field"
+            [value]="journalEntryId()"
+            (change)="journalEntryId.set($any($event.target).value)"
+          >
+            <option value="">None</option>
+            @for (entry of journal(); track entry.id) {
+              <option [value]="entry.id">{{ entry.date }} · {{ entry.title }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div>
+        <button type="submit" class="btn-primary" [disabled]="uploading()">
+          {{ uploading() ? 'Uploading…' : 'Upload document' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (list.error()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      The documents could not be loaded.
+      <button type="button" class="underline" (click)="list.reload()">Try again</button>
+    </p>
+  } @else if (!list.hasValue()) {
+    <p aria-live="polite">Loading…</p>
+  } @else {
+    <div class="mb-4">
+      <label for="document-search" class="block font-medium">Search documents</label>
+      <input
+        id="document-search"
+        type="search"
+        class="field max-w-xl"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    @if (documents().length === 0) {
+      <p class="text-gray-700">No documents yet. Upload manuals, invoices or photos above.</p>
+    } @else if (shown().length === 0) {
+      <p class="text-gray-700">No documents match your search.</p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <caption class="sr-only">
+            Documents in the digital house file
+          </caption>
+          <thead>
+            <tr class="border-b border-gray-300">
+              <th scope="col" class="p-2">Name</th>
+              <th scope="col" class="p-2">Type</th>
+              <th scope="col" class="p-2 text-right">Size</th>
+              <th scope="col" class="p-2">Links</th>
+              <th scope="col" class="p-2">Added</th>
+              <th scope="col" class="p-2"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (document of shown(); track document.id) {
+              <tr class="border-b border-gray-200 align-top">
+                <th scope="row" class="p-2 font-medium">{{ document.name }}</th>
+                <td class="p-2">{{ mediaLabels[document.mediaType] }}</td>
+                <td class="p-2 text-right whitespace-nowrap">
+                  {{ formatSize(document.sizeBytes) }}
+                </td>
+                <td class="p-2">
+                  @if (document.itemId && document.itemName) {
+                    <a [routerLink]="['/items', document.itemId]" class="block underline">
+                      {{ document.itemName }}
+                    </a>
+                  }
+                  @if (document.journalEntryId && document.journalTitle) {
+                    <a [routerLink]="['/journal', document.journalEntryId]" class="block underline">
+                      {{ document.journalTitle }}
+                    </a>
+                  }
+                  @if (!document.itemId && !document.journalEntryId) {
+                    <span class="text-gray-500">–</span>
+                  }
+                </td>
+                <td class="p-2 whitespace-nowrap">
+                  {{ formatDate(document.createdAt.slice(0, 10)) }}
+                </td>
+                <td class="p-2">
+                  <div class="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      class="btn-secondary px-2 py-1 text-sm"
+                      [disabled]="downloading() === document.id"
+                      (click)="download(document)"
+                    >
+                      {{ downloading() === document.id ? 'Downloading…' : 'Download' }}
+                    </button>
+                    @if (auth.can('documents:write')) {
+                      <app-confirm-delete [name]="document.name" (confirmed)="delete(document)" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

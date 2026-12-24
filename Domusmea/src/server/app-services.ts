@@ -3,6 +3,7 @@ import { DEFAULT_TIME_ZONE, todayIn } from '../shared/format';
 import { AuthRepository } from './auth/auth-repository';
 import { DataProtection, dataProtectionFromEnv } from './crypto/data-protection';
 import { DEFAULT_DB_PATH, openDatabase } from './db';
+import { DocumentRepository } from './documents/document-repository';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createMailer } from './email/mailer';
 import { Clock, ItemRepository } from './items/item-repository';
@@ -33,6 +34,7 @@ export const secureCookies = process.env['SECURE_COOKIES'] === 'true';
 let database: DatabaseSync | undefined;
 let auth: AuthRepository | undefined;
 let items: ItemRepository | undefined;
+let documents: DocumentRepository | undefined;
 let journal: JournalRepository | undefined;
 let subscriptions: SubscriptionRepository | undefined;
 let utilities: UtilityRepository | undefined;
@@ -64,6 +66,11 @@ export function itemRepository(): ItemRepository {
   return items;
 }
 
+export function documentRepository(): DocumentRepository {
+  documents ??= new DocumentRepository(db(), clock.now, dataProtection());
+  return documents;
+}
+
 export function journalRepository(): JournalRepository {
   journal ??= new JournalRepository(db(), clock.now);
   return journal;
@@ -85,7 +92,7 @@ export function emailSettingsRepository(): EmailSettingsRepository {
 }
 
 export function sharedDataService(): SharedDataService {
-  sharedData ??= new SharedDataService(db(), clock.now, clock.today);
+  sharedData ??= new SharedDataService(db(), clock.now, clock.today, dataProtection());
   return sharedData;
 }
 

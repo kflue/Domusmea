@@ -15,6 +15,7 @@ const EMPTY: PortableData = {
   journal: [],
   subscriptions: [],
   utilities: [],
+  documents: [],
 };
 
 async function settle() {
@@ -128,10 +129,20 @@ describe('SharedDataSettings', () => {
   });
 
   it('hides restore from read-only users', async () => {
-    auth.can.mockImplementation((permission: string) => permission === 'settings:read');
+    auth.can.mockImplementation(
+      (permission: string) => permission === 'settings:read' || permission === 'documents:read',
+    );
     const { element } = await render();
 
     expect(element.textContent).toContain('Portable JSON export');
     expect(element.textContent).not.toContain('Restore shared data');
+  });
+
+  it('does not offer document exports without document read permission', async () => {
+    auth.can.mockImplementation((permission: string) => permission === 'settings:read');
+    const { element } = await render();
+
+    expect(element.textContent).not.toContain('Portable JSON export');
+    expect(element.textContent).not.toContain('Download shared-data export');
   });
 });

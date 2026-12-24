@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { MAX_DOCUMENT_BYTES, PortableDocument } from '../../shared/documents';
 import { Item } from '../../shared/item';
 import { JournalEntry } from '../../shared/journal';
-import { PortableData, RESTORE_CONFIRMATION } from '../../shared/shared-data';
+import { RestorableSharedData, RESTORE_CONFIRMATION } from '../../shared/shared-data';
 import { Subscription } from '../../shared/subscription';
 import { UtilityEntry } from '../../shared/utility';
+import { documentInputSchema } from '../documents/document-input';
 import { itemInputSchema } from '../items/item-input';
 import { journalEntryInputSchema } from '../journal/journal-input';
 import { subscriptionInputSchema } from '../subscriptions/subscription-input';
@@ -15,6 +17,14 @@ const metadataSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 
+const portableDocumentFieldsSchema = z.strictObject({
+  sizeBytes: z.number().int().positive().max(MAX_DOCUMENT_BYTES),
+  contentBase64: z
+    .base64()
+    .min(4)
+    .max(4 * Math.ceil(MAX_DOCUMENT_BYTES / 3)),
+});
+
 const envelopeSchema = z.strictObject({
   format: z.literal('domusmea-shared-data'),
   version: z.literal(1),
@@ -23,6 +33,7 @@ const envelopeSchema = z.strictObject({
   journal: z.array(z.unknown()).max(100_000),
   subscriptions: z.array(z.unknown()).max(100_000),
   utilities: z.array(z.unknown()).max(100_000),
+  documents: z.array(z.unknown()).max(100_000).optional(),
 });
 
 export const sharedDataRestoreInputSchema = z.strictObject({
@@ -30,14 +41,15 @@ export const sharedDataRestoreInputSchema = z.strictObject({
   data: z.unknown(),
 });
 
-export function parsePortableData(value: unknown): PortableData {
-  const envelope = envelopeSchema.parse(value);
+export function parsePortableData(value: unknown): RestorableSharedData {
+  const { documents, ...envelope } = envelopeSchema.parse(value);
   return {
     ...envelope,
     items: envelope.items.map(parseItem),
     journal: envelope.journal.map(parseJournalEntry),
     subscriptions: envelope.subscriptions.map(parseSubscription),
     utilities: envelope.utilities.map(parseUtilityEntry),
+    ...(documents !== undefined ? { documents: documents.map(parseDocument) } : {}),
   };
 }
 
@@ -77,6 +89,15 @@ function parseUtilityEntry(value: unknown): UtilityEntry {
     billId: z.number().int().positive().parse(record['billId']),
     ...metadata(record),
   } as UtilityEntry;
+}
+
+function parseDocument(value: unknown): PortableDocument {
+  const record = asRecord(value);
+  const input = documentInputSchema.parse(
+    omit(record, ['id', 'sizeBytes', 'contentBase64', 'createdAt', 'updatedAt']),
+  );
+  const fields = portableDocumentFieldsSchema.parse(pick(record, ['sizeBytes', 'contentBase64']));
+  return { ...input, ...metadata(record), ...fields };
 }
 
 function metadata(record: Record<string, unknown>): z.infer<typeof metadataSchema> {

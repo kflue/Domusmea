@@ -6,6 +6,8 @@ import { requirePermissions, requireSession } from './auth/access-control';
 import { AuthRepository } from './auth/auth-repository';
 import { createAuthRouter } from './auth/auth-router';
 import { LoginThrottle } from './auth/login-throttle';
+import { DocumentRepository } from './documents/document-repository';
+import { createDocumentsRouter } from './documents/documents-router';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createEmailSettingsRouter } from './email/email-settings-router';
 import { ItemRepository } from './items/item-repository';
@@ -22,6 +24,7 @@ import { createUsersRouter } from './users/users-router';
 export interface ApiServices {
   auth: () => AuthRepository;
   items: () => ItemRepository;
+  documents: () => DocumentRepository;
   journal: () => JournalRepository;
   subscriptions: () => SubscriptionRepository;
   utilities: () => UtilityRepository;
@@ -69,6 +72,11 @@ export function createApiRouter(services: ApiServices): Router {
     createItemsRouter(services.items, services.today),
   );
   router.use(
+    '/documents',
+    requirePermissions({ read: 'documents:read', write: 'documents:write' }),
+    createDocumentsRouter(services.documents),
+  );
+  router.use(
     '/journal',
     requirePermissions({ read: 'journal:read', write: 'journal:write' }),
     createJournalRouter(services.journal),
@@ -86,6 +94,7 @@ export function createApiRouter(services: ApiServices): Router {
   router.use(
     '/settings/shared-data',
     requirePermissions({ read: 'settings:read', write: 'settings:write' }),
+    requirePermissions({ read: 'documents:read', write: 'documents:write' }),
     createSharedDataRouter({
       service: services.sharedData,
       collections: () => ({
@@ -93,6 +102,7 @@ export function createApiRouter(services: ApiServices): Router {
         journal: services.journal().list(),
         subscriptions: services.subscriptions().list(),
         utilities: services.utilities().list(),
+        documents: services.documents().listPortable(),
       }),
       today: services.today,
     }),

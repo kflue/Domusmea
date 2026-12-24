@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiRouter } from '../api-router';
 import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
+import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { ItemRepository } from '../items/item-repository';
 import { testClock } from '../items/test-clock';
@@ -34,11 +35,12 @@ describe('account router', () => {
       createApiRouter({
         auth: () => auth,
         items: () => new ItemRepository(db, clock),
+        documents: () => new DocumentRepository(db, clock.now, testProtection()),
         journal: () => new JournalRepository(db, clock.now),
         subscriptions: () => new SubscriptionRepository(db, clock.now),
         utilities: () => new UtilityRepository(db, clock.now),
         emailSettings: () => new EmailSettingsRepository(db, testProtection(), clock.now),
-        sharedData: () => new SharedDataService(db, clock.now, clock.today),
+        sharedData: () => new SharedDataService(db, clock.now, clock.today, testProtection()),
         today: clock.today,
         allowRemoteSetup: false,
         secureCookies,

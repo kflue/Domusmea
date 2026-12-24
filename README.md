@@ -27,20 +27,33 @@ Forgot your password? Stop the server and run `npm run reset-login` in `Domusmea
 
 Under **Settings → Users and access**, an Owner can add Member and Viewer accounts, change roles and
 delete users. New users receive a temporary password through a separate secure channel and must
-choose their own credentials at the first sign-in. All users work on the same items, journal entries,
-subscriptions and utility data; roles limit their permissions.
+choose their own credentials at the first sign-in. All users work on the same items, documents,
+journal entries, subscriptions and utility data; roles limit their permissions.
 
-Usernames, scrypt password hashes, session verifiers, sign-in addresses and sensitive email settings
-are encrypted field by field inside SQLite. Login and session lookup use keyed blind indices. Shared
-building information and statistics remain unencrypted application data.
+Usernames, scrypt password hashes, session verifiers, sign-in addresses, sensitive email settings,
+document names and document contents are encrypted field by field inside SQLite. Login and session
+lookup use keyed blind indices. Other shared building information and statistics remain unencrypted
+application data.
+
+## Digital house file
+
+**House file** stores PDF, PNG, JPEG and WebP documents up to 10 MiB each. Documents can be linked to
+an appliance, building part and journal entry, searched, downloaded and deleted. Owner and Member
+accounts can upload and delete; Viewer accounts have read and download access. Deleting a linked item
+or journal entry keeps the document and removes only that link.
 
 ## Shared-data export and restore
 
-**Settings → Shared data export and restore** exchanges items, journal entries, subscriptions and
-utility bills as versioned JSON. User accounts, roles, sessions, sign-ins and email settings are
-excluded. Restoring replaces only the shared tables in one transaction and keeps every user and the
-current session intact.
+**Settings → Shared data export and restore** exchanges items, journal entries, subscriptions,
+utility bills and documents as versioned JSON. Current exports include decrypted base64 document
+contents for transport, so the export file must be protected as confidential data. Export requires
+both settings and document read permission; restore requires both write permissions. User accounts,
+roles, sessions, sign-ins and email settings are excluded. Restoring replaces the shared collections
+in one transaction, re-encrypts included documents and keeps every user and the current session
+intact. Older exports without a document collection preserve existing documents and clear only links
+whose targets no longer exist.
 
 The UI accepts shared-data files up to 32 MiB; the HTTP parser allows a 36 MiB JSON envelope. Neither
-limit is a SQLite database-size limit. This is not a complete disaster-recovery backup for accounts,
-settings or the encryption key; those need a separate operational backup procedure.
+limit is a SQLite database-size limit. Large document collections may need chunked export in a future
+version. This is not a complete disaster-recovery backup for accounts, settings or the encryption
+key; those need a separate operational backup procedure.
