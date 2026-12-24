@@ -12,8 +12,8 @@ import { FieldErrors } from '../../shared/field-errors';
 import { AuthApi } from '../auth-api';
 
 /**
- * First-run setup (`/setup`, ADR 0007): replaces the default credentials `admin` / `admin` with the
- * owner's own. Afterwards only the new ones work.
+ * Credential setup (`/setup`, ADR 0007, 0019): replaces the default or an invited account's
+ * temporary credentials. Afterwards only the new ones work.
  */
 @Component({
   selector: 'app-setup',

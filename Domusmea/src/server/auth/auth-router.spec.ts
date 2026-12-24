@@ -2,6 +2,7 @@ import express from 'express';
 import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
 import { AuthRepository } from './auth-repository';
 import { createAuthRouter } from './auth-router';
@@ -16,7 +17,11 @@ describe('auth router', () => {
 
   /** Starts the router; `remote` makes requests look like they come from another machine. */
   async function start({ allowRemoteSetup = false, remote = false } = {}) {
-    const repository = new AuthRepository(openDatabase(':memory:'), () => new Date().toISOString());
+    const repository = new AuthRepository(
+      openDatabase(':memory:'),
+      () => new Date().toISOString(),
+      testProtection(),
+    );
     const app = express();
     if (remote) {
       app.use((req, _res, next) => {
@@ -104,6 +109,28 @@ describe('auth router', () => {
     );
     expect(again.status).toBe(403);
     expect((await login('Anna', NEW_CREDENTIALS.password)).response.status).toBe(200);
+  });
+
+  it('lets an invited user complete setup remotely, unlike the public default account', async () => {
+    const repository = await start({ remote: true });
+    const memberRole = repository.listRoles().find((role) => role.name === 'Member')!;
+    repository.createUser('ben', await hashPassword('a temporary password'), memberRole.id);
+
+    const first = await login('ben', 'a temporary password');
+    expect(first.response.status).toBe(200);
+    expect(await first.response.json()).toEqual({
+      user: expect.objectContaining({ username: 'ben', setupRequired: true }),
+    });
+
+    const setup = await send(
+      '/setup',
+      { username: 'ben', password: 'a new personal password' },
+      first.cookie,
+    );
+    expect(setup.status).toBe(200);
+    expect(await setup.json()).toEqual({
+      user: expect.objectContaining({ username: 'ben', setupRequired: false }),
+    });
   });
 
   it('answers wrong usernames and wrong passwords the same way', async () => {

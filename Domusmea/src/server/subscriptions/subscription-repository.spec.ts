@@ -93,7 +93,7 @@ describe('SubscriptionRepository', () => {
 
   it('gives the finance permissions to roles that have the journal permissions', () => {
     const permissions = db
-      .prepare("SELECT permission FROM role_permissions WHERE permission LIKE 'finance:%'")
+      .prepare("SELECT permission FROM role_permissions WHERE permission LIKE 'finance:%' AND role_id = 1")
       .all()
       .map((row) => row['permission']);
     expect(permissions.sort()).toEqual(['finance:read', 'finance:write']);

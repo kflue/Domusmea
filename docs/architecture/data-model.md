@@ -1,8 +1,10 @@
 # Data model
 
-The SQLite schema after migration 8 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
+The SQLite schema after migration 9 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
 calendar dates `YYYY-MM-DD` and timestamps ISO 8601 UTC, all stored as `TEXT` or `INTEGER` (ADR
 0004). Capex is derived from `items.purchase_date` and `items.cost_rappen`; no totals are stored.
+Shared feature data remains plaintext; credentials and sensitive operational fields are encrypted as
+described in ADR 0019.
 
 ```mermaid
 erDiagram
@@ -86,15 +88,18 @@ erDiagram
   }
   USERS {
     integer id PK
-    text username UK
-    text password_hash
+    text username UK "AES-GCM encrypted"
+    text username_lookup "keyed HMAC blind index"
+    text password_hash "encrypted scrypt hash"
     integer role_id FK
     integer must_change_credentials
+    integer setup_local_only "only public default setup"
     text created_at
     text updated_at
   }
   SESSIONS {
-    text token_hash PK
+    text token_hash PK "AES-GCM encrypted verifier"
+    text token_lookup "keyed HMAC blind index"
     integer user_id FK
     text created_at
     text last_seen_at
@@ -103,21 +108,22 @@ erDiagram
     integer id PK
     integer user_id FK
     text signed_in_at
-    text address
-    text forwarded_for
+    text address "AES-GCM encrypted"
+    text forwarded_for "AES-GCM encrypted, nullable"
   }
   EMAIL_SETTINGS {
     integer id PK "always 1"
-    text smtp_host
+    text smtp_host "AES-GCM encrypted"
     integer smtp_port
     text smtp_security
-    text smtp_username
-    text smtp_password "encrypted, ADR 0006"
-    text from_address
-    text recipients "JSON array"
+    text smtp_username "AES-GCM encrypted"
+    text smtp_password "encrypted, ADR 0006 and 0019"
+    text from_address "AES-GCM encrypted"
+    text recipients "encrypted JSON array"
     text updated_at
   }
 ```
 
 Indexes: `items_warranty_pending`, `journal_entries_date`, `journal_entries_item`, `sessions_user`,
-`sign_ins_user`, `utility_entries_commodity`, `utility_entries_bill`.
+`sessions_token_lookup`, `users_username_lookup`, `sign_ins_user`, `utility_entries_commodity`,
+`utility_entries_bill`.

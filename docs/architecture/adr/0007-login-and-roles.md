@@ -1,6 +1,7 @@
 # 0007: Login with one owner account and extensible roles
 
-- Status: accepted
+- Status: superseded by [ADR 0019](0019-field-encryption-and-shared-data.md) for multi-user access
+  and field-level protection; its session, permission and first-run safeguards remain the base
 - Date: 2026-10-14
 - Supersedes the "no login" premise of [ADR 0005](0005-no-login-network-safeguards.md); its host
   allowlist, same-origin writes and security headers stay in place.

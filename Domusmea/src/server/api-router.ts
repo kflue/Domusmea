@@ -1,4 +1,6 @@
 import express, { Router } from 'express';
+import { createSharedDataRouter } from './shared-data/shared-data-router';
+import { SharedDataService } from './shared-data/shared-data-service';
 import { createAccountRouter } from './auth/account-router';
 import { requirePermissions, requireSession } from './auth/access-control';
 import { AuthRepository } from './auth/auth-repository';
@@ -14,6 +16,7 @@ import { SubscriptionRepository } from './subscriptions/subscription-repository'
 import { createSubscriptionsRouter } from './subscriptions/subscriptions-router';
 import { createUtilitiesRouter } from './utilities/utilities-router';
 import { UtilityRepository } from './utilities/utility-repository';
+import { createUsersRouter } from './users/users-router';
 
 /** Repositories are resolved per request so the database is only opened when the API is used. */
 export interface ApiServices {
@@ -23,6 +26,7 @@ export interface ApiServices {
   subscriptions: () => SubscriptionRepository;
   utilities: () => UtilityRepository;
   emailSettings: () => EmailSettingsRepository;
+  sharedData: () => SharedDataService;
   today: () => string;
   /** See `AuthRouterOptions.allowRemoteSetup`. */
   allowRemoteSetup: boolean;
@@ -55,6 +59,11 @@ export function createApiRouter(services: ApiServices): Router {
     createAccountRouter(services.auth, { throttle, secureCookies }),
   );
   router.use(
+    '/users',
+    requirePermissions({ read: 'users:manage', write: 'users:manage' }),
+    createUsersRouter(services.auth),
+  );
+  router.use(
     '/items',
     requirePermissions({ read: 'items:read', write: 'items:write' }),
     createItemsRouter(services.items, services.today),
@@ -73,6 +82,20 @@ export function createApiRouter(services: ApiServices): Router {
     '/utilities',
     requirePermissions({ read: 'finance:read', write: 'finance:write' }),
     createUtilitiesRouter(services.utilities),
+  );
+  router.use(
+    '/settings/shared-data',
+    requirePermissions({ read: 'settings:read', write: 'settings:write' }),
+    createSharedDataRouter({
+      service: services.sharedData,
+      collections: () => ({
+        items: services.items().list(),
+        journal: services.journal().list(),
+        subscriptions: services.subscriptions().list(),
+        utilities: services.utilities().list(),
+      }),
+      today: services.today,
+    }),
   );
   router.use(
     '/settings/email',

@@ -1,12 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_TIME_ZONE, todayIn } from '../shared/format';
 import { AuthRepository } from './auth/auth-repository';
+import { DataProtection, dataProtectionFromEnv } from './crypto/data-protection';
 import { DEFAULT_DB_PATH, openDatabase } from './db';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createMailer } from './email/mailer';
-import { secretBoxFromEnv } from './email/secret-box';
 import { Clock, ItemRepository } from './items/item-repository';
 import { JournalRepository } from './journal/journal-repository';
+import { SharedDataService } from './shared-data/shared-data-service';
 import { startCancellationReminder } from './subscriptions/cancellation-reminder';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { UtilityRepository } from './utilities/utility-repository';
@@ -36,14 +37,25 @@ let journal: JournalRepository | undefined;
 let subscriptions: SubscriptionRepository | undefined;
 let utilities: UtilityRepository | undefined;
 let emailSettings: EmailSettingsRepository | undefined;
+let sharedData: SharedDataService | undefined;
+let protection: DataProtection | undefined;
 
 function db(): DatabaseSync {
   database ??= openDatabase(process.env['DB_PATH'] ?? DEFAULT_DB_PATH);
   return database;
 }
 
+export function dataProtection(): DataProtection {
+  protection ??= dataProtectionFromEnv(process.env['SETTINGS_KEY']);
+  return protection;
+}
+
+export function validateDataProtection(): void {
+  dataProtection();
+}
+
 export function authRepository(): AuthRepository {
-  auth ??= new AuthRepository(db(), clock.now);
+  auth ??= new AuthRepository(db(), clock.now, dataProtection());
   return auth;
 }
 
@@ -68,12 +80,13 @@ export function utilityRepository(): UtilityRepository {
 }
 
 export function emailSettingsRepository(): EmailSettingsRepository {
-  emailSettings ??= new EmailSettingsRepository(
-    db(),
-    secretBoxFromEnv(process.env['SETTINGS_KEY']),
-    clock.now,
-  );
+  emailSettings ??= new EmailSettingsRepository(db(), dataProtection(), clock.now);
   return emailSettings;
+}
+
+export function sharedDataService(): SharedDataService {
+  sharedData ??= new SharedDataService(db(), clock.now, clock.today);
+  return sharedData;
 }
 
 /** Global flag so a dev-server reload of `server.ts` does not start a second set of jobs. */
@@ -81,6 +94,7 @@ const JOBS_STARTED = Symbol.for('domusmea.backgroundJobsStarted');
 
 /** Starts the background jobs once per process. */
 export function startBackgroundJobs(): void {
+  dataProtection();
   const global = globalThis as Record<symbol, unknown>;
   if (global[JOBS_STARTED]) {
     return;

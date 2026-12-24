@@ -11,7 +11,7 @@ import {
   toSessionUser,
 } from './access-control';
 import { loginInputSchema, setupInputSchema } from './auth-input';
-import { AuthRepository } from './auth-repository';
+import { Account, AuthRepository, DuplicateUsernameError } from './auth-repository';
 import { addressKey, LoginThrottle } from './login-throttle';
 import { hashPassword, verifyPassword } from './passwords';
 
@@ -72,7 +72,7 @@ export function createAuthRouter(
       res.status(401).json({ error: 'invalid-credentials' satisfies AuthError });
       return;
     }
-    if (found.account.setupRequired && !setupAllowedFrom(req)) {
+    if (found.account.setupRequired && found.account.setupLocalOnly && !setupAllowedFrom(req)) {
       res.status(403).json({ error: 'setup-local-only' satisfies AuthError });
       return;
     }
@@ -99,7 +99,7 @@ export function createAuthRouter(
     res.status(204).end();
   });
 
-  /** Replaces the default credentials; only once, and only with a session from the default login. */
+  /** Replaces default or invited temporary credentials once, using the existing session. */
   router.post('/setup', async (req, res) => {
     const token = sessionToken(req);
     const account = token ? repository().sessionAccount(token) : undefined;
@@ -111,7 +111,7 @@ export function createAuthRouter(
       res.status(403).json({ error: 'forbidden' satisfies AuthError });
       return;
     }
-    if (!setupAllowedFrom(req)) {
+    if (account.setupLocalOnly && !setupAllowedFrom(req)) {
       res.status(403).json({ error: 'setup-local-only' satisfies AuthError });
       return;
     }
@@ -121,7 +121,16 @@ export function createAuthRouter(
       return;
     }
     const passwordHash = await hashPassword(input.data.password);
-    const updated = repository().completeSetup(account.id, input.data.username, passwordHash);
+    let updated: Account | undefined;
+    try {
+      updated = repository().completeSetup(account.id, input.data.username, passwordHash);
+    } catch (error) {
+      if (error instanceof DuplicateUsernameError) {
+        res.status(400).json({ error: 'invalid', fields: { username: ['Already in use'] } });
+        return;
+      }
+      throw error;
+    }
     if (!updated) {
       res.status(403).json({ error: 'forbidden' satisfies AuthError });
       return;

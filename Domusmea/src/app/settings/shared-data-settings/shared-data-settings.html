@@ -1,0 +1,78 @@
+@if (auth.can('settings:read') || auth.can('settings:write')) {
+  <section aria-labelledby="shared-data-heading" class="grid gap-6">
+    <div>
+      <h2 id="shared-data-heading" class="mb-1 text-lg font-medium text-gray-700">
+        Shared data export and restore
+      </h2>
+      <p class="text-sm text-gray-600">
+        Exchange building data between installations without replacing user accounts or settings.
+        Everyone with access keeps working on the same shared data.
+      </p>
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+        {{ error() }}
+      </p>
+    }
+    <p role="status" class="text-green-800 empty:hidden">{{ status() }}</p>
+
+    @if (auth.can('settings:read')) {
+      <div class="grid gap-3">
+        <h3 class="font-semibold">Portable JSON export</h3>
+        <p class="text-sm text-gray-600">
+          Includes items, journal entries, subscriptions and utility bills. User credentials,
+          sessions, sign-ins, roles and email settings are excluded.
+        </p>
+        <div>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="busy() !== null"
+            (click)="exportData()"
+          >
+            {{ busy() === 'export' ? 'Creating…' : 'Download shared-data export' }}
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (auth.can('settings:write')) {
+      <div class="grid gap-3 rounded border border-amber-300 bg-amber-50 p-4">
+        <h3 class="font-semibold text-amber-950">Restore shared data</h3>
+        <p class="text-sm text-amber-900">
+          This replaces items, journal entries, subscriptions and utility bills. User accounts,
+          roles, sessions and email settings are kept. The maximum file size is
+          {{ maxSharedDataMb }} MB.
+        </p>
+        <div>
+          <label for="shared-data-file" class="block font-medium">JSON file</label>
+          <input
+            id="shared-data-file"
+            type="file"
+            class="field"
+            accept=".json,application/json"
+            (change)="selectFile($event)"
+          />
+        </div>
+        <div>
+          <label for="shared-data-confirmation" class="block font-medium">
+            Type {{ restoreConfirmation }} to confirm
+          </label>
+          <input
+            id="shared-data-confirmation"
+            class="field"
+            autocomplete="off"
+            [value]="confirmation()"
+            (input)="confirmation.set($any($event.target).value)"
+          />
+        </div>
+        <div>
+          <button type="button" class="btn-danger" [disabled]="busy() !== null" (click)="restore()">
+            {{ busy() === 'restore' ? 'Restoring…' : 'Replace shared data and restore' }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}

@@ -89,15 +89,53 @@ describe('EmailSettingsRepository', () => {
     expect(() => repository.mailConfig()).toThrow('cannot be decrypted');
   });
 
-  it('cannot store or read a password without an encryption key', () => {
+  it('encrypts every sensitive settings field in the raw database', () => {
     repository.save(smtp);
-    const withoutKey = new EmailSettingsRepository(db, undefined, now);
+    const row = db.prepare('SELECT * FROM email_settings').get() as Record<string, unknown>;
 
-    expect(withoutKey.get()).toMatchObject({ passwordSet: true, canStorePassword: false });
-    expect(() => withoutKey.save(smtp)).toThrow('No encryption key');
-    expect(() => withoutKey.mailConfig()).toThrow('SETTINGS_KEY is not set');
-    expect(() =>
-      new EmailSettingsRepository(db, createSecretBox(randomBytes(32)), now).mailConfig(),
-    ).toThrow('Check SETTINGS_KEY');
+    for (const field of [
+      'smtp_host',
+      'smtp_username',
+      'smtp_password',
+      'from_address',
+      'recipients',
+    ]) {
+      expect(String(row[field])).toMatch(/^v1:/);
+      expect(String(row[field])).not.toContain('smtp.example.ch');
+      expect(String(row[field])).not.toContain('anna@example.ch');
+    }
+    expect(repository.get()).toMatchObject({
+      host: 'smtp.example.ch',
+      username: 'home@example.ch',
+      from: 'home@example.ch',
+      recipients: ['anna@example.ch', 'ben@example.ch'],
+    });
+  });
+
+  it('encrypts existing plaintext settings during repository initialization', () => {
+    db.prepare(
+      `INSERT INTO email_settings (id, smtp_host, smtp_port, smtp_security, smtp_username,
+         smtp_password, from_address, recipients, updated_at)
+       VALUES (1, 'smtp.example.ch', 587, 'starttls', 'home@example.ch', NULL,
+         'home@example.ch', '["anna@example.ch"]', '2026-01-01T00:00:00.000Z')`,
+    ).run();
+
+    const migrated = new EmailSettingsRepository(db, createSecretBox(randomBytes(32)), now);
+    expect(migrated.get()).toMatchObject({
+      host: 'smtp.example.ch',
+      username: 'home@example.ch',
+      recipients: ['anna@example.ch'],
+    });
+    const row = db.prepare('SELECT smtp_host, recipients FROM email_settings').get() as {
+      smtp_host: string;
+      recipients: string;
+    };
+    expect(row.smtp_host).toMatch(/^v1:/);
+    expect(row.recipients).toMatch(/^v1:/);
+  });
+
+  it('cannot read sensitive settings with a different encryption key', () => {
+    repository.save(smtp);
+    expect(() => new EmailSettingsRepository(db, createSecretBox(randomBytes(32)), now)).toThrow();
   });
 });

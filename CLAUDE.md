@@ -63,7 +63,9 @@ Workflow rules).
   in `api-router.spec.ts`. Roles are permission sets in the database; permissions live in
   `src/shared/auth.ts`. The host allowlist and same-origin-writes check (`src/server/security.ts`,
   ADR 0005) still apply. First sign-in `admin` / `admin` only from the server machine (or
-  `ALLOW_REMOTE_SETUP=true`, needed behind Codespaces port forwarding).
+  `ALLOW_REMOTE_SETUP=true`, needed behind Codespaces port forwarding). ADR 0019 adds Owner, Member
+  and Viewer accounts sharing the same feature tables; `/users` requires `users:manage`. Only the
+  public default account has a local-only setup restriction.
 - The build loads `server.ts` (in worker threads, without requests) to extract routes, so nothing may
   open the database or start jobs at import time; `src/server/app-services.ts` creates them lazily.
 - Browser config `src/app/app.config.ts` (router, client hydration) is merged with
@@ -73,8 +75,14 @@ Workflow rules).
 - Code runs on the server too: guard browser-only APIs (`window`, `localStorage`) with
   `isPlatformBrowser` or `afterNextRender`.
 - TypeScript 6 with strict Angular compiler options; Node APIs only in `server.ts` and `src/server/`.
-- Email (SMTP server, recipients) is configured on the Settings page and stored in the database; the
-  SMTP password is encrypted with `SETTINGS_KEY` and never returned by the API (ADR 0006).
+- Email (SMTP server, recipients) is configured on the Settings page and stored in the database;
+  sensitive fields and the SMTP password are encrypted with the required `SETTINGS_KEY` and never
+  returned by the API (ADR 0006, 0019).
+- Field protection and shared data (ADR 0019): credentials, session verifiers, sign-in addresses and
+  sensitive email fields use AES-GCM in SQLite, with keyed HMAC blind indices for lookup. Shared
+  feature data stays plaintext. `/api/settings/shared-data` exports and restores only items, journal,
+  subscriptions and utilities in validated JSON; security tables and current sessions are preserved.
+  `settings:write` is required for restore; `settings:read` allows export.
 - Money is integer Rappen (CHF), calendar dates `YYYY-MM-DD` strings (ADR 0004); format with
   `src/shared/format.ts`.
 - Subscriptions `/subscriptions` (ADR 0009, 0016; old `/finance/subscriptions` URLs redirect), API

@@ -56,3 +56,37 @@ describe('migration 8: repairs only, purchase date required (ADR 0017)', () => {
     });
   });
 });
+
+describe('migration 9: field protection and shared access (ADR 0019)', () => {
+  it('adds lookup columns, marks the default setup and seeds shared roles', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, 8);
+    db.exec(
+      `INSERT INTO users (username, password_hash, role_id, must_change_credentials, created_at, updated_at)
+       VALUES ('admin', 'scrypt$admin', 1, 1, 'x', 'x')`,
+    );
+
+    migrate(db);
+
+    const userColumns = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+    const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[];
+    expect(userColumns.map((column) => column.name)).toEqual(
+      expect.arrayContaining(['username_lookup', 'setup_local_only']),
+    );
+    expect(sessionColumns.map((column) => column.name)).toContain('token_lookup');
+    expect(db.prepare('SELECT setup_local_only FROM users').get()).toEqual({ setup_local_only: 1 });
+    expect(db.prepare('SELECT name FROM roles ORDER BY id').all()).toEqual([
+      { name: 'Owner' },
+      { name: 'Member' },
+      { name: 'Viewer' },
+    ]);
+    expect(
+      db
+        .prepare(
+          "SELECT permission FROM role_permissions WHERE role_id = 1 AND permission = 'users:manage'",
+        )
+        .get(),
+    ).toEqual({ permission: 'users:manage' });
+    db.close();
+  });
+});

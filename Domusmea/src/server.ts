@@ -10,6 +10,7 @@ import { createApiRouter } from './server/api-router';
 import {
   allowRemoteSetup,
   authRepository,
+  sharedDataService,
   secureCookies,
   clock,
   emailSettingsRepository,
@@ -18,6 +19,7 @@ import {
   startBackgroundJobs,
   subscriptionRepository,
   utilityRepository,
+  validateDataProtection,
 } from './server/app-services';
 import {
   allowedHostMatcher,
@@ -29,7 +31,12 @@ import {
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+let angularApp: AngularNodeAppEngine | undefined;
+
+function getAngularApp(): AngularNodeAppEngine {
+  angularApp ??= new AngularNodeAppEngine();
+  return angularApp;
+}
 
 app.disable('x-powered-by');
 app.use(securityHeaders);
@@ -59,6 +66,7 @@ app.use(
     subscriptions: subscriptionRepository,
     utilities: utilityRepository,
     emailSettings: emailSettingsRepository,
+    sharedData: sharedDataService,
     today: clock.today,
     allowRemoteSetup,
     secureCookies,
@@ -80,7 +88,7 @@ app.use(
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
-  angularApp
+  getAngularApp()
     .handle(req)
     .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
     .catch(next);
@@ -91,10 +99,12 @@ app.use((req, res, next) => {
  * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
  */
 if (process.argv.includes('--reset-login') && isMainModule(import.meta.url)) {
+  validateDataProtection();
   // Forgotten password (ADR 0007): back to admin / admin and the first-run setup.
   authRepository().resetToDefault();
   console.log('Login reset. Sign in with admin / admin and choose new credentials.');
 } else if (isMainModule(import.meta.url) || process.env['pm_id']) {
+  validateDataProtection();
   const port = Number(process.env['PORT'] || 4000);
   // Local only by default (ADR 0005); set HOST to reach the app from other devices (ADR 0007).
   const host = process.env['HOST'] || '127.0.0.1';

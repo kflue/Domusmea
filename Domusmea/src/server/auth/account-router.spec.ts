@@ -3,10 +3,15 @@ import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiRouter } from '../api-router';
+import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { ItemRepository } from '../items/item-repository';
 import { testClock } from '../items/test-clock';
+import { JournalRepository } from '../journal/journal-repository';
+import { SharedDataService } from '../shared-data/shared-data-service';
+import { SubscriptionRepository } from '../subscriptions/subscription-repository';
+import { UtilityRepository } from '../utilities/utility-repository';
 import { AuthRepository } from './auth-repository';
 import { MAX_FAILED_LOGINS } from './login-throttle';
 import { hashPassword } from './passwords';
@@ -22,14 +27,18 @@ describe('account router', () => {
   async function start(secureCookies = false) {
     const db = openDatabase(':memory:');
     const clock = testClock('2026-10-14');
-    auth = new AuthRepository(db, () => new Date().toISOString());
+    auth = new AuthRepository(db, () => new Date().toISOString(), testProtection());
     auth.completeSetup(1, 'anna', await hashPassword(PASSWORD));
     const app = express().use(
       '/api',
       createApiRouter({
         auth: () => auth,
         items: () => new ItemRepository(db, clock),
-        emailSettings: () => new EmailSettingsRepository(db, undefined, clock.now),
+        journal: () => new JournalRepository(db, clock.now),
+        subscriptions: () => new SubscriptionRepository(db, clock.now),
+        utilities: () => new UtilityRepository(db, clock.now),
+        emailSettings: () => new EmailSettingsRepository(db, testProtection(), clock.now),
+        sharedData: () => new SharedDataService(db, clock.now, clock.today),
         today: clock.today,
         allowRemoteSetup: false,
         secureCookies,
