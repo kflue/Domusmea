@@ -12,7 +12,7 @@ services:
       PORT: 4000
       HOST: 0.0.0.0
       DB_PATH: /app/data/domusmea.db
-      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      SETTINGS_KEY: ${SETTINGS_KEY:?SETTINGS_KEY must be set to 32 random bytes in base64}
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Zurich}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       ALLOW_REMOTE_SETUP: ${ALLOW_REMOTE_SETUP:-false}

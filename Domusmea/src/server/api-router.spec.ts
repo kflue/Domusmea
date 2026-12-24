@@ -5,13 +5,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiRouter } from './api-router';
 import { AuthRepository } from './auth/auth-repository';
-import { BackupService } from './backup/backup-service';
 import { hashPassword } from './auth/passwords';
+import { testProtection } from './crypto/test-protection';
 import { openDatabase } from './db';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { ItemRepository } from './items/item-repository';
 import { testClock } from './items/test-clock';
 import { JournalRepository } from './journal/journal-repository';
+import { SharedDataService } from './shared-data/shared-data-service';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { UtilityRepository } from './utilities/utility-repository';
 
@@ -20,6 +21,10 @@ const PROTECTED_ROUTES = [
   ['GET', '/account'],
   ['PUT', '/account/password'],
   ['POST', '/account/sign-out-everywhere'],
+  ['GET', '/users'],
+  ['POST', '/users'],
+  ['PUT', '/users/1/role'],
+  ['DELETE', '/users/1'],
   ['GET', '/items'],
   ['GET', '/items/1'],
   ['POST', '/items'],
@@ -40,9 +45,8 @@ const PROTECTED_ROUTES = [
   ['POST', '/utilities'],
   ['PUT', '/utilities/1'],
   ['DELETE', '/utilities/1'],
-  ['GET', '/settings/backup/export'],
-  ['POST', '/settings/backup/download'],
-  ['POST', '/settings/backup/restore'],
+  ['GET', '/settings/shared-data/export'],
+  ['POST', '/settings/shared-data/restore'],
   ['GET', '/settings/email'],
   ['PUT', '/settings/email'],
   ['POST', '/settings/email/test'],
@@ -58,13 +62,13 @@ describe('API router', () => {
   beforeEach(async () => {
     db = openDatabase(':memory:');
     const clock = testClock('2026-10-14');
-    auth = new AuthRepository(db, () => new Date().toISOString());
+    auth = new AuthRepository(db, () => new Date().toISOString(), testProtection());
     const items = new ItemRepository(db, clock);
     const journal = new JournalRepository(db, clock.now);
     const subscriptions = new SubscriptionRepository(db, clock.now);
     const utilities = new UtilityRepository(db, clock.now);
-    const emailSettings = new EmailSettingsRepository(db, undefined, clock.now);
-    const backups = new BackupService(db, clock.now);
+    const emailSettings = new EmailSettingsRepository(db, testProtection(), clock.now);
+    const sharedData = new SharedDataService(db, clock.now, clock.today);
     const app = express().use(
       '/api',
       createApiRouter({
@@ -74,7 +78,7 @@ describe('API router', () => {
         subscriptions: () => subscriptions,
         utilities: () => utilities,
         emailSettings: () => emailSettings,
-        backups: () => backups,
+        sharedData: () => sharedData,
         today: clock.today,
         allowRemoteSetup: false,
       }),
@@ -122,19 +126,20 @@ describe('API router', () => {
     auth.completeSetup(1, 'anna', await hashPassword('a long kitchen password'));
     const cookie = sessionCookie(1);
     expect((await send('POST', '/items', cookie)).status).toBe(201);
+    expect((await send('GET', '/users', cookie)).status).toBe(200);
     expect((await send('GET', '/journal', cookie)).status).toBe(200);
     expect((await send('GET', '/subscriptions', cookie)).status).toBe(200);
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);
-    expect((await send('GET', '/settings/backup/export', cookie)).status).toBe(200);
+    expect((await send('GET', '/settings/shared-data/export', cookie)).status).toBe(200);
     expect((await send('GET', '/settings/email', cookie)).status).toBe(200);
     expect((await send('GET', '/unknown', cookie)).status).toBe(404);
   });
 
   it('checks the permissions of the account role', async () => {
     auth.completeSetup(1, 'anna', await hashPassword('a long kitchen password'));
-    db.exec(`INSERT INTO roles (id, name) VALUES (2, 'Viewer');
-      INSERT INTO role_permissions (role_id, permission) VALUES (2, 'items:read');
-      UPDATE users SET role_id = 2;`);
+    db.exec(`INSERT INTO roles (id, name) VALUES (99, 'Custom');
+      INSERT INTO role_permissions (role_id, permission) VALUES (99, 'items:read');
+      UPDATE users SET role_id = 99;`);
     const cookie = sessionCookie(1);
 
     expect((await send('GET', '/items', cookie)).status).toBe(200);
@@ -144,8 +149,9 @@ describe('API router', () => {
       ['GET', '/journal'],
       ['GET', '/subscriptions'],
       ['GET', '/utilities'],
-      ['GET', '/settings/backup/export'],
+      ['GET', '/settings/shared-data/export'],
       ['GET', '/settings/email'],
+      ['GET', '/users'],
       ['GET', '/account'],
     ]) {
       const response = await send(method, path, cookie);
@@ -156,9 +162,9 @@ describe('API router', () => {
 
   it('lets a finance:read role view utility bills but not change them', async () => {
     auth.completeSetup(1, 'anna', await hashPassword('a long kitchen password'));
-    db.exec(`INSERT INTO roles (id, name) VALUES (2, 'Household');
-      INSERT INTO role_permissions (role_id, permission) VALUES (2, 'finance:read');
-      UPDATE users SET role_id = 2;`);
+    db.exec(`INSERT INTO roles (id, name) VALUES (98, 'Household');
+      INSERT INTO role_permissions (role_id, permission) VALUES (98, 'finance:read');
+      UPDATE users SET role_id = 98;`);
     const cookie = sessionCookie(1);
 
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);

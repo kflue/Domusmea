@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   'settings:read',
   'settings:write',
   'account:manage',
+  'users:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -29,8 +30,37 @@ export interface SessionUser {
   username: string;
   role: string;
   permissions: Permission[];
-  /** The default credentials are still in use; only the first-run setup is allowed. */
+  /** Temporary default or invited credentials must be replaced before normal use. */
   setupRequired: boolean;
+}
+
+export interface RoleSummary {
+  id: number;
+  name: string;
+}
+
+export interface UserSummary {
+  id: number;
+  username: string;
+  roleId: number;
+  role: string;
+  setupRequired: boolean;
+  createdAt: string;
+}
+
+export interface CreateUserInput {
+  username: string;
+  password: string;
+  roleId: number;
+}
+
+export interface UpdateUserRoleInput {
+  roleId: number;
+}
+
+export interface UserList {
+  users: UserSummary[];
+  roles: RoleSummary[];
 }
 
 /** Body of `GET /api/auth/session`, `POST /api/auth/login` and `POST /api/auth/setup`. */

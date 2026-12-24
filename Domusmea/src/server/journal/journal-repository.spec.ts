@@ -84,7 +84,7 @@ describe('JournalRepository', () => {
 
   it('gives the journal permissions to roles that have the item permissions', () => {
     const permissions = db
-      .prepare("SELECT permission FROM role_permissions WHERE permission LIKE 'journal:%'")
+      .prepare("SELECT permission FROM role_permissions WHERE permission LIKE 'journal:%' AND role_id = 1")
       .all()
       .map((row) => row['permission']);
     expect(permissions.sort()).toEqual(['journal:read', 'journal:write']);

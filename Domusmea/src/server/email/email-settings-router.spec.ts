@@ -27,10 +27,10 @@ describe('email settings router', () => {
   let mailer: (smtp: SmtpConfig | null) => Mailer;
   let clock: number;
 
-  async function start(canStorePassword = true) {
+  async function start() {
     repository = new EmailSettingsRepository(
       openDatabase(':memory:'),
-      canStorePassword ? createSecretBox(randomBytes(32)) : undefined,
+      createSecretBox(randomBytes(32)),
       () => '2026-10-14T08:00:00.000Z',
     );
     const app = express().use(
@@ -94,15 +94,6 @@ describe('email settings router', () => {
     expect((await withoutFrom.json()).fields).toEqual({
       from: ['Required when an SMTP server is set'],
     });
-  });
-
-  it('refuses a password when the server has no encryption key', async () => {
-    server.close();
-    await start(false);
-    const response = await send('PUT', '', settings);
-    expect(response.status).toBe(400);
-    expect(Object.keys((await response.json()).fields)).toEqual(['password']);
-    expect((await send('PUT', '', { ...settings, password: undefined })).status).toBe(200);
   });
 
   it('sends a test email to the saved recipients', async () => {

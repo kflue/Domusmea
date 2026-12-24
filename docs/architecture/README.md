@@ -11,11 +11,12 @@ Browser ──HTTP──▶ Express (src/server.ts)
                    │   ├─ /auth           ──▶ src/server/auth/  ──▶ SQLite (users, roles, sessions)
                    │   ├─ session + permission check (src/server/auth/access-control.ts)
                    │   ├─ /account        ──▶ src/server/auth/  (sign-ins, password, sign out)
+                   │   ├─ /users          ──▶ src/server/users/ ──▶ SQLite (shared access roles)
                    │   ├─ /items          ──▶ src/server/items/ ──▶ SQLite (src/server/db.ts)
                    │   ├─ /journal        ──▶ src/server/journal/ ──▶ SQLite (repairs)
                    │   ├─ /subscriptions  ──▶ src/server/subscriptions/ ──▶ SQLite (with price history)
                    │   ├─ /utilities      ──▶ src/server/utilities/ ──▶ SQLite (utility bills)
-                   │   ├─ /settings/backup ─▶ src/server/backup/ ──▶ SQLite, AES-GCM/scrypt
+                   │   ├─ /settings/shared-data ─▶ src/server/shared-data/ ──▶ SQLite (shared tables only)
                    │   └─ /settings/email ──▶ src/server/email/ ──▶ SQLite, SMTP (test email)
                    ├─ static files (dist/browser)
                    └─ Angular SSR (AngularNodeAppEngine)
@@ -55,7 +56,7 @@ The SMTP server and the reminder recipients are set on the Settings page (`/sett
 | Variable             | Default                                                | Purpose                                                                                                                |
 | -------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `DB_PATH`            | `data/domusmea.db` (relative to the working directory) | SQLite file                                                                                                            |
-| `SETTINGS_KEY`       | none                                                   | Encrypts the stored SMTP password: 32 random bytes, base64 (`openssl rand -base64 32`)                                 |
+| `SETTINGS_KEY`       | **required**                                           | Encrypts sensitive fields and the SMTP password: 32 random bytes, base64 (`openssl rand -base64 32`)                  |
 | `APP_TIMEZONE`       | `Europe/Zurich`                                        | Time zone that defines "today" for warranty expiry and cancellation reminders; invalid values fall back to the default |
 | `PORT`               | `4000`                                                 | Port of the built server                                                                                               |
 | `HOST`               | `127.0.0.1`                                            | Interface of the built server; see ADR 0005 before exposing it                                                         |
@@ -64,8 +65,10 @@ The SMTP server and the reminder recipients are set on the Settings page (`/sett
 | `SECURE_COOKIES`     | `false`                                                | `true` always marks the session cookie `Secure` (TLS proxy without `X-Forwarded-Proto`)                                |
 
 Everything except `/api/auth` requires a login (ADR 0007). The first sign-in is `admin` / `admin` on
-the server machine, followed by choosing your own username and password. A forgotten password is
-reset with `npm run reset-login` (after `npm run build`), which brings back `admin` / `admin`.
+the server machine, followed by choosing your own username and password. Owners can add Member and
+Viewer accounts under Settings; all accounts share the same feature data (ADR 0019). A forgotten
+password is reset with `npm run reset-login` (after `npm run build`), which brings back `admin` /
+`admin`.
 
 ## Decisions
 
@@ -77,7 +80,7 @@ reset with `npm run reset-login` (after `npm run build`), which brings back `adm
 | [0004](adr/0004-money-and-dates.md)                    | CHF stored as integer Rappen; dates as ISO strings                        |
 | [0005](adr/0005-no-login-network-safeguards.md)        | No login yet; host allowlist, local binding and other API safeguards      |
 | [0006](adr/0006-email-settings-in-database.md)         | SMTP server and recipients set in the UI, password encrypted              |
-| [0007](adr/0007-login-and-roles.md)                    | Login with one owner account, roles as permission sets                    |
+| [0007](adr/0007-login-and-roles.md)                    | Login and permission sets; single-owner premise superseded by ADR 0019   |
 | [0008](adr/0008-side-navigation.md)                    | Collapsible side navigation, topics registered per feature                |
 | [0009](adr/0009-subscriptions-and-finance-area.md)     | Subscriptions with price history, costs derived in `src/shared`           |
 | [0010](adr/0010-cancellation-reminders.md)             | Email reminder a third of the notice period before cancellation deadlines |
@@ -89,6 +92,6 @@ reset with `npm run reset-login` (after `npm run build`), which brings back `adm
 | [0016](adr/0016-subscriptions-area.md)                 | Subscriptions at `/subscriptions` with year totals; old URLs redirect     |
 | [0017](adr/0017-repairs-as-running-cost.md)            | Repairs are opex per month; capex comes only from item purchases          |
 | [0018](adr/0018-docker-containerization.md)            | Docker image and compose file for deployment; data in a named volume      |
-| [0019](adr/0019-encrypted-backup-restore-and-export.md) | Encrypted manual backup, atomic restore and portable JSON export          |
+| [0019](adr/0019-field-encryption-and-shared-data.md)   | Field protection, multiple users and account-preserving shared-data restore |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.

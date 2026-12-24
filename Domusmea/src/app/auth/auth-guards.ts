@@ -27,7 +27,7 @@ export function permissionGuard(permission: Permission): CanActivateFn {
   };
 }
 
-/** The first-run setup: only while signed in with the default credentials. */
+/** Setup while the default or an invited account still requires new credentials. */
 export const setupGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const user = await inject(AuthApi).currentUser();

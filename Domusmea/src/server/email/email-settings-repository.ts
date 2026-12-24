@@ -18,34 +18,28 @@ interface EmailSettingsRow {
   recipients: string;
 }
 
-/** What the mailer needs: the SMTP server with the decrypted password, and the recipients. */
 export interface MailConfig {
-  /** `null` when no SMTP server is configured. */
   smtp: SmtpConfig | null;
   recipients: string[];
 }
 
-/** The stored SMTP password cannot be decrypted (key missing or changed, or row modified). */
 export class PasswordUnreadableError extends Error {}
 
-/**
- * Persistence of the email settings (one row, ADR 0006). The SMTP password is stored encrypted with
- * `secretBox` and only leaves this class decrypted for the mailer, never through `get()`.
- */
 export class EmailSettingsRepository {
   constructor(
     private readonly db: DatabaseSync,
-    private readonly secretBox: SecretBox | undefined,
+    private readonly protection: SecretBox,
     private readonly now: () => string,
-  ) {}
+  ) {
+    this.migrateSensitiveData();
+  }
 
-  /** Whether a password can be stored (an encryption key is configured). */
   get canStorePassword(): boolean {
-    return this.secretBox !== undefined;
+    return true;
   }
 
   get(): EmailSettings {
-    const row = this.row();
+    const row = this.decodedRow();
     return {
       host: row?.smtp_host ?? null,
       port: row?.smtp_port ?? DEFAULT_SMTP_PORT,
@@ -54,17 +48,12 @@ export class EmailSettingsRepository {
       passwordSet: (row?.smtp_password ?? null) !== null,
       from: row?.from_address ?? null,
       recipients: recipientsOf(row),
-      canStorePassword: this.canStorePassword,
+      canStorePassword: true,
     };
   }
 
-  /**
-   * Saves the settings. Without a new password, the stored one is kept only while host, port,
-   * security and username stay the same, so it is never sent to another server or in plain text.
-   * Throws if a password is given but `canStorePassword` is false.
-   */
   save(input: EmailSettingsInput): EmailSettings {
-    const old = this.row();
+    const old = this.decodedRow();
     let password: string | null;
     if (input.password === undefined) {
       const sameServer =
@@ -76,10 +65,8 @@ export class EmailSettingsRepository {
       password = sameServer ? old.smtp_password : null;
     } else if (input.password === null) {
       password = null;
-    } else if (this.secretBox) {
-      password = this.secretBox.encrypt(input.password, serverContext(input));
     } else {
-      throw new Error('No encryption key configured; cannot store the SMTP password.');
+      password = this.protection.encrypt(input.password, serverContext(input));
     }
     this.db
       .prepare(
@@ -93,21 +80,20 @@ export class EmailSettingsRepository {
            recipients = excluded.recipients, updated_at = excluded.updated_at`,
       )
       .run({
-        host: input.host,
+        host: this.encode(input.host, 'smtp_host'),
         port: input.port,
         security: input.security,
-        username: input.username,
+        username: this.encode(input.username, 'smtp_username'),
         password,
-        from: input.from,
-        recipients: JSON.stringify(input.recipients),
+        from: this.encode(input.from, 'from_address'),
+        recipients: this.encode(JSON.stringify(input.recipients), 'recipients') as string,
         now: this.now(),
       });
     return this.get();
   }
 
-  /** Settings for sending. Throws if the stored password cannot be decrypted (key changed). */
   mailConfig(): MailConfig {
-    const row = this.row();
+    const row = this.decodedRow();
     const recipients = recipientsOf(row);
     if (!row?.smtp_host) {
       return { smtp: null, recipients };
@@ -118,57 +104,97 @@ export class EmailSettingsRepository {
         port: row.smtp_port,
         security: row.smtp_security,
         username: row.smtp_username,
-        password: row.smtp_password === null ? null : this.decrypt(row.smtp_password, row),
+        password: row.smtp_password === null ? null : this.decryptPassword(row.smtp_password, row),
         from: row.from_address ?? '',
       },
       recipients,
     };
   }
 
+  private migrateSensitiveData(): void {
+    const row = this.row();
+    if (!row) {
+      return;
+    }
+    const decoded = this.decodeRow(row);
+    const password =
+      row.smtp_password === null || isEncrypted(row.smtp_password)
+        ? row.smtp_password
+        : this.protection.encrypt(row.smtp_password, serverContext(decoded));
+    this.db
+      .prepare(
+        `UPDATE email_settings SET smtp_host = ?, smtp_username = ?, smtp_password = ?,
+           from_address = ?, recipients = ? WHERE id = 1`,
+      )
+      .run(
+        this.encode(decoded.smtp_host, 'smtp_host'),
+        this.encode(decoded.smtp_username, 'smtp_username'),
+        password,
+        this.encode(decoded.from_address, 'from_address'),
+        this.encode(decoded.recipients, 'recipients'),
+      );
+  }
+
   private row(): EmailSettingsRow | undefined {
     return this.db
       .prepare(
         `SELECT smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, from_address,
-           recipients
-         FROM email_settings WHERE id = 1`,
+           recipients FROM email_settings WHERE id = 1`,
       )
       .get() as EmailSettingsRow | undefined;
   }
 
-  private decrypt(sealed: string, row: EmailSettingsRow): string {
-    const unreadable = 'The stored SMTP password cannot be decrypted.';
-    if (!this.secretBox) {
-      throw new PasswordUnreadableError(`${unreadable} SETTINGS_KEY is not set.`);
-    }
+  private decodedRow(): EmailSettingsRow | undefined {
+    const row = this.row();
+    return row && this.decodeRow(row);
+  }
+
+  private decodeRow(row: EmailSettingsRow): EmailSettingsRow {
+    return {
+      ...row,
+      smtp_host: this.decode(row.smtp_host, 'smtp_host'),
+      smtp_username: this.decode(row.smtp_username, 'smtp_username'),
+      from_address: this.decode(row.from_address, 'from_address'),
+      recipients: this.decode(row.recipients, 'recipients') as string,
+    };
+  }
+
+  private decode(value: string | null, field: string): string | null {
+    return value !== null && isEncrypted(value)
+      ? this.protection.decrypt(value, `email_settings:${field}`)
+      : value;
+  }
+
+  private encode(value: string | null, field: string): string | null {
+    return value !== null && !isEncrypted(value)
+      ? this.protection.encrypt(value, `email_settings:${field}`)
+      : value;
+  }
+
+  private decryptPassword(sealed: string, row: EmailSettingsRow): string {
     try {
-      return this.secretBox.decrypt(
-        sealed,
-        serverContext({
-          host: row.smtp_host,
-          port: row.smtp_port,
-          security: row.smtp_security,
-          username: row.smtp_username,
-        }),
-      );
+      return this.protection.decrypt(sealed, serverContext(row));
     } catch (error) {
       throw new PasswordUnreadableError(
-        `${unreadable} Check SETTINGS_KEY or enter the password again.`,
+        'The stored SMTP password cannot be decrypted. Check SETTINGS_KEY or enter the password again.',
         { cause: error },
       );
     }
   }
 }
 
-/**
- * Binds the encrypted password to its server: if host, port, security or username are changed in
- * the database directly, the password can no longer be decrypted (ADR 0006).
- */
-function serverContext(
-  server: Pick<EmailSettingsInput, 'host' | 'port' | 'security' | 'username'>,
-): string {
-  return JSON.stringify([server.host, server.port, server.security, server.username]);
+function serverContext(server: EmailSettingsInput | EmailSettingsRow): string {
+  const host = 'host' in server ? server.host : server.smtp_host;
+  const port = 'port' in server ? server.port : server.smtp_port;
+  const security = 'security' in server ? server.security : server.smtp_security;
+  const username = 'username' in server ? server.username : server.smtp_username;
+  return JSON.stringify([host ?? null, port, security, username ?? null]);
 }
 
 function recipientsOf(row: EmailSettingsRow | undefined): string[] {
   return row ? (JSON.parse(row.recipients) as string[]) : [];
+}
+
+function isEncrypted(value: string): boolean {
+  return value.startsWith('v1:');
 }

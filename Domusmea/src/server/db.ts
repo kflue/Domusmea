@@ -211,6 +211,34 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX items_warranty_pending ON items (warranty_expires)
         WHERE warranty_notified_at IS NULL;`);
   },
+  `ALTER TABLE users ADD COLUMN username_lookup TEXT;
+   ALTER TABLE users ADD COLUMN setup_local_only INTEGER NOT NULL DEFAULT 0
+     CHECK (setup_local_only IN (0, 1));
+   CREATE UNIQUE INDEX users_username_lookup ON users (username_lookup)
+     WHERE username_lookup IS NOT NULL;
+   ALTER TABLE sessions ADD COLUMN token_lookup TEXT;
+   CREATE UNIQUE INDEX sessions_token_lookup ON sessions (token_lookup)
+     WHERE token_lookup IS NOT NULL;
+   UPDATE users SET setup_local_only = 1
+     WHERE username = 'admin' AND must_change_credentials = 1;
+   INSERT OR IGNORE INTO roles (name) VALUES ('Member'), ('Viewer');
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT id, 'users:manage' FROM roles WHERE name = 'Owner';
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT id, 'items:read' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'items:write' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'journal:read' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'journal:write' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'finance:read' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'finance:write' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'settings:read' FROM roles WHERE name = 'Member'
+     UNION ALL SELECT id, 'account:manage' FROM roles WHERE name = 'Member';
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT id, 'items:read' FROM roles WHERE name = 'Viewer'
+     UNION ALL SELECT id, 'journal:read' FROM roles WHERE name = 'Viewer'
+     UNION ALL SELECT id, 'finance:read' FROM roles WHERE name = 'Viewer'
+     UNION ALL SELECT id, 'settings:read' FROM roles WHERE name = 'Viewer'
+     UNION ALL SELECT id, 'account:manage' FROM roles WHERE name = 'Viewer';`,
 ];
 
 export const DEFAULT_DB_PATH = 'data/domusmea.db';

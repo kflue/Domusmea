@@ -32,10 +32,9 @@ describe('LoginPage', () => {
 
   afterEach(() => http.verify());
 
-  async function render(returnUrl?: string, restored = false) {
+  async function render(returnUrl?: string) {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.componentRef.setInput('returnUrl', returnUrl);
-    fixture.componentRef.setInput('restored', restored);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const type = async (id: string, value: string) => {
@@ -50,13 +49,6 @@ describe('LoginPage', () => {
     };
     return { fixture, element, type, submit };
   }
-
-  it('explains that a restored backup requires a new sign-in', async () => {
-    const { element } = await render(undefined, true);
-    expect(element.textContent).toContain(
-      'The backup was restored. Sign in with an account from the restored backup.',
-    );
-  });
 
   it('asks for both fields without calling the API', async () => {
     const { element, submit } = await render();
