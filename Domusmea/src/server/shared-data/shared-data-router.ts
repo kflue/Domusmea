@@ -1,6 +1,10 @@
 import express, { Response, Router } from 'express';
 import { z } from 'zod';
-import { PortableCollections, PortableData, SharedDataError } from '../../shared/shared-data';
+import {
+  PortableCollections,
+  RestorableSharedData,
+  SharedDataError,
+} from '../../shared/shared-data';
 import { jsonErrors, validationError } from '../api-errors';
 import { parsePortableData, sharedDataRestoreInputSchema } from './shared-data-input';
 import { InvalidSharedDataError, SharedDataService } from './shared-data-service';
@@ -28,7 +32,7 @@ export function createSharedDataRouter(services: SharedDataRouterServices): Rout
       res.status(400).json(validationError(input.error));
       return;
     }
-    let data: PortableData;
+    let data: RestorableSharedData;
     try {
       data = parsePortableData(input.data.data);
     } catch (error) {

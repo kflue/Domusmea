@@ -1,14 +1,16 @@
 # Data model
 
-The SQLite schema after migration 9 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
+The SQLite schema after migration 10 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
 calendar dates `YYYY-MM-DD` and timestamps ISO 8601 UTC, all stored as `TEXT` or `INTEGER` (ADR
 0004). Capex is derived from `items.purchase_date` and `items.cost_rappen`; no totals are stored.
-Shared feature data remains plaintext; credentials and sensitive operational fields are encrypted as
-described in ADR 0019.
+Shared feature data remains plaintext except for encrypted credentials, sensitive operational fields,
+and document names and contents as described in ADR 0019 and ADR 0020.
 
 ```mermaid
 erDiagram
   ITEMS ||--o{ JOURNAL_ENTRIES : "repaired by"
+  ITEMS ||--o{ DOCUMENTS : "documented by"
+  JOURNAL_ENTRIES ||--o{ DOCUMENTS : "supported by"
   ROLES ||--o{ ROLE_PERMISSIONS : grants
   ROLES ||--o{ USERS : "assigned to"
   USERS ||--o{ SESSIONS : "signed in with"
@@ -39,6 +41,17 @@ erDiagram
     text contractor
     text notes
     integer item_id FK "nullable, ON DELETE SET NULL"
+    text created_at
+    text updated_at
+  }
+  DOCUMENTS {
+    integer id PK
+    text name "AES-GCM encrypted"
+    text media_type "PDF, PNG, JPEG or WebP"
+    integer size_bytes "1 to 10485760"
+    integer item_id FK "nullable, ON DELETE SET NULL"
+    integer journal_entry_id FK "nullable, ON DELETE SET NULL"
+    blob content "AES-GCM encrypted binary envelope"
     text created_at
     text updated_at
   }
@@ -124,6 +137,6 @@ erDiagram
   }
 ```
 
-Indexes: `items_warranty_pending`, `journal_entries_date`, `journal_entries_item`, `sessions_user`,
-`sessions_token_lookup`, `users_username_lookup`, `sign_ins_user`, `utility_entries_commodity`,
-`utility_entries_bill`.
+Indexes: `items_warranty_pending`, `journal_entries_date`, `journal_entries_item`,
+`documents_item`, `documents_journal_entry`, `sessions_user`, `sessions_token_lookup`,
+`users_username_lookup`, `sign_ins_user`, `utility_entries_commodity`, `utility_entries_bill`.

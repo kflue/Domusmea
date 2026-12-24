@@ -1,14 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PortableData } from '../../shared/shared-data';
+import { PortableData, RestorableSharedData } from '../../shared/shared-data';
 import { AuthRepository } from '../auth/auth-repository';
 import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
+import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { parsePortableData } from './shared-data-input';
 import { InvalidSharedDataError, SharedDataService } from './shared-data-service';
 
 const TS = '2026-01-01T00:00:00.000Z';
+const DOCUMENT_CONTENT = Buffer.from('plain document');
 
 function sampleData(): PortableData {
   return {
@@ -75,6 +77,19 @@ function sampleData(): PortableData {
         updatedAt: TS,
       },
     ],
+    documents: [
+      {
+        id: 1,
+        name: 'Manual.pdf',
+        mediaType: 'application/pdf',
+        sizeBytes: DOCUMENT_CONTENT.length,
+        itemId: 1,
+        journalEntryId: 1,
+        contentBase64: DOCUMENT_CONTENT.toString('base64'),
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ],
   };
 }
 
@@ -89,6 +104,7 @@ describe('SharedDataService', () => {
       db,
       () => TS,
       () => '2026-11-01',
+      testProtection(),
     );
     auth = new AuthRepository(db, () => TS, testProtection());
     auth.completeSetup(1, 'anna', 'scrypt$owner');
@@ -102,6 +118,7 @@ describe('SharedDataService', () => {
         journal: data.journal,
         subscriptions: data.subscriptions,
         utilities: data.utilities,
+        documents: data.documents,
       }),
     ).toEqual(data);
   });
@@ -113,8 +130,16 @@ describe('SharedDataService', () => {
       journal: data.journal,
       subscriptions: data.subscriptions,
       utilities: data.utilities,
+      documents: data.documents,
     });
     expect(parsePortableData(exported)).toEqual(data);
+  });
+
+  it('accepts an older export without a document collection', () => {
+    const legacy: RestorableSharedData = { ...sampleData() };
+    delete legacy.documents;
+
+    expect(parsePortableData(legacy)).toEqual(legacy);
   });
 
   it('restores all shared collections without changing any security table', () => {
@@ -150,10 +175,40 @@ describe('SharedDataService', () => {
       id: 7,
       invoice_number: 'INV-1',
     });
+    const documents = new DocumentRepository(db, () => TS, testProtection());
+    expect(documents.download(1)).toMatchObject({
+      document: { name: 'Manual.pdf', itemId: 1, journalEntryId: 1 },
+      content: DOCUMENT_CONTENT,
+    });
+    expect(db.prepare('SELECT name, content FROM documents').get()).not.toMatchObject({
+      name: 'Manual.pdf',
+      content: DOCUMENT_CONTENT,
+    });
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(auth.sessionAccount(token)?.username).toBe('anna');
     expect(auth.credentials('ben')?.account.username).toBe('ben');
     expect(email.get().host).toBe('smtp.example.ch');
+  });
+
+  it('keeps documents from older exports and clears only dangling links', () => {
+    service.restore(sampleData());
+    const legacy: RestorableSharedData = {
+      ...sampleData(),
+      items: [],
+      journal: [],
+      subscriptions: [],
+      utilities: [],
+    };
+    delete legacy.documents;
+
+    service.restore(legacy);
+
+    const documents = new DocumentRepository(db, () => TS, testProtection());
+    expect(documents.list()).toMatchObject([
+      { id: 1, name: 'Manual.pdf', itemId: null, journalEntryId: null },
+    ]);
+    expect(documents.download(1)?.content).toEqual(DOCUMENT_CONTENT);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
   it('rolls back everything when a reference is invalid', () => {
@@ -166,6 +221,15 @@ describe('SharedDataService', () => {
 
     expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
     expect(snapshot(['items', 'journal_entries', 'users'])).toEqual(before);
+  });
+
+  it('rejects a document whose size does not match its content', () => {
+    const data = sampleData();
+    data.documents[0].sizeBytes += 1;
+
+    expect(() => service.restore(data)).toThrow('inconsistent size');
+    expect(db.prepare('SELECT COUNT(*) AS count FROM documents').get()).toEqual({ count: 0 });
+    expect(db.prepare('SELECT COUNT(*) AS count FROM items').get()).toEqual({ count: 0 });
   });
 
   it('rejects inconsistent utility-bill metadata before changing data', () => {

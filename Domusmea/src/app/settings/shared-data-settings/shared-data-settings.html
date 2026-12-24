@@ -1,4 +1,7 @@
-@if (auth.can('settings:read') || auth.can('settings:write')) {
+@if (
+  (auth.can('settings:read') && auth.can('documents:read')) ||
+  (auth.can('settings:write') && auth.can('documents:write'))
+) {
   <section aria-labelledby="shared-data-heading" class="grid gap-6">
     <div>
       <h2 id="shared-data-heading" class="mb-1 text-lg font-medium text-gray-700">
@@ -17,12 +20,13 @@
     }
     <p role="status" class="text-green-800 empty:hidden">{{ status() }}</p>
 
-    @if (auth.can('settings:read')) {
+    @if (auth.can('settings:read') && auth.can('documents:read')) {
       <div class="grid gap-3">
         <h3 class="font-semibold">Portable JSON export</h3>
         <p class="text-sm text-gray-600">
-          Includes items, journal entries, subscriptions and utility bills. User credentials,
-          sessions, sign-ins, roles and email settings are excluded.
+          Includes items, journal entries, subscriptions, utility bills and documents. Document
+          contents are decrypted for the portable export. User credentials, sessions, sign-ins,
+          roles and email settings are excluded.
         </p>
         <div>
           <button
@@ -37,12 +41,13 @@
       </div>
     }
 
-    @if (auth.can('settings:write')) {
+    @if (auth.can('settings:write') && auth.can('documents:write')) {
       <div class="grid gap-3 rounded border border-amber-300 bg-amber-50 p-4">
         <h3 class="font-semibold text-amber-950">Restore shared data</h3>
         <p class="text-sm text-amber-900">
-          This replaces items, journal entries, subscriptions and utility bills. User accounts,
-          roles, sessions and email settings are kept. The maximum file size is
+          This replaces the shared collections in the file and re-encrypts included documents. Older
+          exports without documents keep the existing documents and clear only dangling links. User
+          accounts, roles, sessions and email settings are kept. The maximum file size is
           {{ maxSharedDataMb }} MB.
         </p>
         <div>

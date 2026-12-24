@@ -4,6 +4,8 @@
 - Date: 2026-12-24
 - Supersedes the single-owner premise of [ADR 0007](0007-login-and-roles.md) and replaces the
   rejected whole-database backup draft previously associated with this number.
+- Amended by [ADR 0020](0020-encrypted-house-file-documents.md): document names and contents are
+  encrypted, current exports include documents, and older exports without them remain supported.
 
 ## Context
 
