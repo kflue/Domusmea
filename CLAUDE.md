@@ -75,6 +75,10 @@ Workflow rules).
 - TypeScript 6 with strict Angular compiler options; Node APIs only in `server.ts` and `src/server/`.
 - Email (SMTP server, recipients) is configured on the Settings page and stored in the database; the
   SMTP password is encrypted with `SETTINGS_KEY` and never returned by the API (ADR 0006).
+- Backup and export `/settings` use `/api/settings/backup` (ADR 0019): manual AES-256-GCM/scrypt
+  `.dmbackup` snapshots up to 64 MiB, validated transactional restore into the open SQLite connection,
+  and portable JSON export without accounts or email settings. `settings:write` is required for
+  download and restore; `settings:read` allows export.
 - Money is integer Rappen (CHF), calendar dates `YYYY-MM-DD` strings (ADR 0004); format with
   `src/shared/format.ts`.
 - Subscriptions `/subscriptions` (ADR 0009, 0016; old `/finance/subscriptions` URLs redirect), API

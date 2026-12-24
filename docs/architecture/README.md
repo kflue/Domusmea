@@ -15,6 +15,7 @@ Browser ──HTTP──▶ Express (src/server.ts)
                    │   ├─ /journal        ──▶ src/server/journal/ ──▶ SQLite (repairs)
                    │   ├─ /subscriptions  ──▶ src/server/subscriptions/ ──▶ SQLite (with price history)
                    │   ├─ /utilities      ──▶ src/server/utilities/ ──▶ SQLite (utility bills)
+                   │   ├─ /settings/backup ─▶ src/server/backup/ ──▶ SQLite, AES-GCM/scrypt
                    │   └─ /settings/email ──▶ src/server/email/ ──▶ SQLite, SMTP (test email)
                    ├─ static files (dist/browser)
                    └─ Angular SSR (AngularNodeAppEngine)
@@ -88,5 +89,6 @@ reset with `npm run reset-login` (after `npm run build`), which brings back `adm
 | [0016](adr/0016-subscriptions-area.md)                 | Subscriptions at `/subscriptions` with year totals; old URLs redirect     |
 | [0017](adr/0017-repairs-as-running-cost.md)            | Repairs are opex per month; capex comes only from item purchases          |
 | [0018](adr/0018-docker-containerization.md)            | Docker image and compose file for deployment; data in a named volume      |
+| [0019](adr/0019-encrypted-backup-restore-and-export.md) | Encrypted manual backup, atomic restore and portable JSON export          |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.

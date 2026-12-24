@@ -1,4 +1,6 @@
 import express, { Router } from 'express';
+import { createBackupRouter } from './backup/backup-router';
+import { BackupService } from './backup/backup-service';
 import { createAccountRouter } from './auth/account-router';
 import { requirePermissions, requireSession } from './auth/access-control';
 import { AuthRepository } from './auth/auth-repository';
@@ -23,6 +25,7 @@ export interface ApiServices {
   subscriptions: () => SubscriptionRepository;
   utilities: () => UtilityRepository;
   emailSettings: () => EmailSettingsRepository;
+  backups: () => BackupService;
   today: () => string;
   /** See `AuthRouterOptions.allowRemoteSetup`. */
   allowRemoteSetup: boolean;
@@ -73,6 +76,21 @@ export function createApiRouter(services: ApiServices): Router {
     '/utilities',
     requirePermissions({ read: 'finance:read', write: 'finance:write' }),
     createUtilitiesRouter(services.utilities),
+  );
+  router.use(
+    '/settings/backup',
+    requirePermissions({ read: 'settings:read', write: 'settings:write' }),
+    createBackupRouter({
+      backup: services.backups,
+      collections: () => ({
+        items: services.items().list(),
+        journal: services.journal().list(),
+        subscriptions: services.subscriptions().list(),
+        utilities: services.utilities().list(),
+      }),
+      today: services.today,
+      secureCookies,
+    }),
   );
   router.use(
     '/settings/email',

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, signal } from '@angular/core';
+import { booleanAttribute, Component, inject, input, signal } from '@angular/core';
 import { form, FormField, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthError } from '../../../shared/auth';
@@ -26,6 +26,7 @@ export class LoginPage {
 
   /** Query parameter: the page that required the login. */
   readonly returnUrl = input<string>();
+  readonly restored = input(false, { transform: booleanAttribute });
 
   protected readonly model = signal({ username: '', password: '' });
 

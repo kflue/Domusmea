@@ -10,6 +10,7 @@ import { createApiRouter } from './server/api-router';
 import {
   allowRemoteSetup,
   authRepository,
+  backupService,
   secureCookies,
   clock,
   emailSettingsRepository,
@@ -59,6 +60,7 @@ app.use(
     subscriptions: subscriptionRepository,
     utilities: utilityRepository,
     emailSettings: emailSettingsRepository,
+    backups: backupService,
     today: clock.today,
     allowRemoteSetup,
     secureCookies,

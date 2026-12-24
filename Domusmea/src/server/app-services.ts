@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_TIME_ZONE, todayIn } from '../shared/format';
 import { AuthRepository } from './auth/auth-repository';
+import { BackupService } from './backup/backup-service';
 import { DEFAULT_DB_PATH, openDatabase } from './db';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createMailer } from './email/mailer';
@@ -36,6 +37,7 @@ let journal: JournalRepository | undefined;
 let subscriptions: SubscriptionRepository | undefined;
 let utilities: UtilityRepository | undefined;
 let emailSettings: EmailSettingsRepository | undefined;
+let backups: BackupService | undefined;
 
 function db(): DatabaseSync {
   database ??= openDatabase(process.env['DB_PATH'] ?? DEFAULT_DB_PATH);
@@ -74,6 +76,11 @@ export function emailSettingsRepository(): EmailSettingsRepository {
     clock.now,
   );
   return emailSettings;
+}
+
+export function backupService(): BackupService {
+  backups ??= new BackupService(db(), clock.now);
+  return backups;
 }
 
 /** Global flag so a dev-server reload of `server.ts` does not start a second set of jobs. */

@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiRouter } from './api-router';
 import { AuthRepository } from './auth/auth-repository';
+import { BackupService } from './backup/backup-service';
 import { hashPassword } from './auth/passwords';
 import { openDatabase } from './db';
 import { EmailSettingsRepository } from './email/email-settings-repository';
@@ -39,6 +40,9 @@ const PROTECTED_ROUTES = [
   ['POST', '/utilities'],
   ['PUT', '/utilities/1'],
   ['DELETE', '/utilities/1'],
+  ['GET', '/settings/backup/export'],
+  ['POST', '/settings/backup/download'],
+  ['POST', '/settings/backup/restore'],
   ['GET', '/settings/email'],
   ['PUT', '/settings/email'],
   ['POST', '/settings/email/test'],
@@ -60,6 +64,7 @@ describe('API router', () => {
     const subscriptions = new SubscriptionRepository(db, clock.now);
     const utilities = new UtilityRepository(db, clock.now);
     const emailSettings = new EmailSettingsRepository(db, undefined, clock.now);
+    const backups = new BackupService(db, clock.now);
     const app = express().use(
       '/api',
       createApiRouter({
@@ -69,6 +74,7 @@ describe('API router', () => {
         subscriptions: () => subscriptions,
         utilities: () => utilities,
         emailSettings: () => emailSettings,
+        backups: () => backups,
         today: clock.today,
         allowRemoteSetup: false,
       }),
@@ -119,6 +125,7 @@ describe('API router', () => {
     expect((await send('GET', '/journal', cookie)).status).toBe(200);
     expect((await send('GET', '/subscriptions', cookie)).status).toBe(200);
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);
+    expect((await send('GET', '/settings/backup/export', cookie)).status).toBe(200);
     expect((await send('GET', '/settings/email', cookie)).status).toBe(200);
     expect((await send('GET', '/unknown', cookie)).status).toBe(404);
   });
@@ -137,6 +144,7 @@ describe('API router', () => {
       ['GET', '/journal'],
       ['GET', '/subscriptions'],
       ['GET', '/utilities'],
+      ['GET', '/settings/backup/export'],
       ['GET', '/settings/email'],
       ['GET', '/account'],
     ]) {

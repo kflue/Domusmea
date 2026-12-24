@@ -1,0 +1,121 @@
+@if (auth.can('settings:read') || auth.can('settings:write')) {
+  <section aria-labelledby="backup-heading" class="grid gap-6">
+    <div>
+      <h2 id="backup-heading" class="mb-1 text-lg font-medium text-gray-700">
+        Backup and data export
+      </h2>
+      <p class="text-sm text-gray-600">
+        Download a consistent snapshot of the SQLite database or a portable JSON export.
+      </p>
+    </div>
+
+    @if (error()) {
+      <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+        {{ error() }}
+      </p>
+    }
+    <p role="status" class="text-green-800 empty:hidden">{{ status() }}</p>
+
+    @if (auth.can('settings:write')) {
+      <div class="grid gap-3">
+        <h3 class="font-semibold">Encrypted backup</h3>
+        <p class="text-sm text-gray-600">
+          The backup includes household data, accounts and settings. Use a unique passphrase; it
+          cannot be recovered if lost.
+        </p>
+        <div>
+          <label for="backup-passphrase" class="block font-medium">Backup passphrase</label>
+          <input
+            id="backup-passphrase"
+            type="password"
+            class="field"
+            autocomplete="new-password"
+            [value]="downloadPassphrase()"
+            (input)="downloadPassphrase.set($any($event.target).value)"
+          />
+          <p class="mt-1 text-sm text-gray-600">
+            {{ minPassphraseLength }}–{{ maxPassphraseLength }} characters.
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="busy() !== null"
+            (click)="download()"
+          >
+            {{ busy() === 'download' ? 'Creating…' : 'Download encrypted backup' }}
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (auth.can('settings:read')) {
+      <div class="grid gap-3">
+        <h3 class="font-semibold">Portable JSON export</h3>
+        <p class="text-sm text-gray-600">
+          Includes items, journal entries, subscriptions and utility bills. Password hashes,
+          sessions, sign-ins and email settings are excluded.
+        </p>
+        <div>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="busy() !== null"
+            (click)="exportData()"
+          >
+            {{ busy() === 'export' ? 'Creating…' : 'Download JSON export' }}
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (auth.can('settings:write')) {
+      <div class="grid gap-3 rounded border border-amber-300 bg-amber-50 p-4">
+        <h3 class="font-semibold text-amber-950">Restore a backup</h3>
+        <p class="text-sm text-amber-900">
+          This replaces all current data and signs out every device. The maximum file size is
+          {{ maxBackupMb }} MB.
+        </p>
+        <div>
+          <label for="backup-file" class="block font-medium">Backup file</label>
+          <input
+            id="backup-file"
+            type="file"
+            class="field"
+            accept=".dmbackup,application/octet-stream"
+            (change)="selectFile($event)"
+          />
+        </div>
+        <div>
+          <label for="restore-passphrase" class="block font-medium">Backup passphrase</label>
+          <input
+            id="restore-passphrase"
+            type="password"
+            class="field"
+            autocomplete="off"
+            [value]="restorePassphrase()"
+            (input)="restorePassphrase.set($any($event.target).value)"
+          />
+        </div>
+        <div>
+          <label for="restore-confirmation" class="block font-medium">
+            Type {{ restoreConfirmation }} to confirm
+          </label>
+          <input
+            id="restore-confirmation"
+            class="field"
+            autocomplete="off"
+            [value]="confirmation()"
+            (input)="confirmation.set($any($event.target).value)"
+          />
+        </div>
+        <div>
+          <button type="button" class="btn-danger" [disabled]="busy() !== null" (click)="restore()">
+            {{ busy() === 'restore' ? 'Restoring…' : 'Replace all data and restore' }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}

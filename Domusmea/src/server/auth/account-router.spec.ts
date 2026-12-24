@@ -3,10 +3,14 @@ import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiRouter } from '../api-router';
+import { BackupService } from '../backup/backup-service';
 import { openDatabase } from '../db';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { ItemRepository } from '../items/item-repository';
 import { testClock } from '../items/test-clock';
+import { JournalRepository } from '../journal/journal-repository';
+import { SubscriptionRepository } from '../subscriptions/subscription-repository';
+import { UtilityRepository } from '../utilities/utility-repository';
 import { AuthRepository } from './auth-repository';
 import { MAX_FAILED_LOGINS } from './login-throttle';
 import { hashPassword } from './passwords';
@@ -29,7 +33,11 @@ describe('account router', () => {
       createApiRouter({
         auth: () => auth,
         items: () => new ItemRepository(db, clock),
+        journal: () => new JournalRepository(db, clock.now),
+        subscriptions: () => new SubscriptionRepository(db, clock.now),
+        utilities: () => new UtilityRepository(db, clock.now),
         emailSettings: () => new EmailSettingsRepository(db, undefined, clock.now),
+        backups: () => new BackupService(db, clock.now),
         today: clock.today,
         allowRemoteSetup: false,
         secureCookies,
