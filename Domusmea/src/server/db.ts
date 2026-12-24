@@ -258,6 +258,24 @@ const MIGRATIONS: readonly Migration[] = [
      SELECT role_id, 'documents:read' FROM role_permissions WHERE permission = 'items:read';
    INSERT OR IGNORE INTO role_permissions (role_id, permission)
      SELECT role_id, 'documents:write' FROM role_permissions WHERE permission = 'items:write';`,
+  `CREATE TABLE maintenance_tasks (
+     id INTEGER PRIMARY KEY,
+     title TEXT NOT NULL,
+     item_id INTEGER REFERENCES items (id) ON DELETE SET NULL,
+     interval_months INTEGER NOT NULL CHECK (interval_months BETWEEN 1 AND 120),
+     next_due_date TEXT NOT NULL,
+     last_completed_date TEXT,
+     notes TEXT,
+     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX maintenance_tasks_due ON maintenance_tasks (active, next_due_date);
+   CREATE INDEX maintenance_tasks_item ON maintenance_tasks (item_id);
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT role_id, 'maintenance:read' FROM role_permissions WHERE permission = 'journal:read';
+   INSERT OR IGNORE INTO role_permissions (role_id, permission)
+     SELECT role_id, 'maintenance:write' FROM role_permissions WHERE permission = 'journal:write';`,
 ];
 
 export const DEFAULT_DB_PATH = 'data/domusmea.db';

@@ -6,6 +6,7 @@ import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
 import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
+import { MaintenanceRepository } from '../maintenance/maintenance-repository';
 import { parsePortableData } from './shared-data-input';
 import { InvalidSharedDataError, SharedDataService } from './shared-data-service';
 
@@ -90,6 +91,21 @@ function sampleData(): PortableData {
         updatedAt: TS,
       },
     ],
+    maintenance: [
+      {
+        id: 1,
+        title: 'Service heat pump',
+        itemId: 1,
+        itemName: 'Heat pump',
+        intervalMonths: 12,
+        nextDueDate: '2027-01-01',
+        lastCompletedDate: '2026-01-01',
+        notes: 'Annual service',
+        active: true,
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ],
   };
 }
 
@@ -119,6 +135,7 @@ describe('SharedDataService', () => {
         subscriptions: data.subscriptions,
         utilities: data.utilities,
         documents: data.documents,
+        maintenance: data.maintenance,
       }),
     ).toEqual(data);
   });
@@ -131,6 +148,7 @@ describe('SharedDataService', () => {
       subscriptions: data.subscriptions,
       utilities: data.utilities,
       documents: data.documents,
+      maintenance: data.maintenance,
     });
     expect(parsePortableData(exported)).toEqual(data);
   });
@@ -138,6 +156,13 @@ describe('SharedDataService', () => {
   it('accepts an older export without a document collection', () => {
     const legacy: RestorableSharedData = { ...sampleData() };
     delete legacy.documents;
+
+    expect(parsePortableData(legacy)).toEqual(legacy);
+  });
+
+  it('accepts an older export without a maintenance collection', () => {
+    const legacy: RestorableSharedData = { ...sampleData() };
+    delete legacy.maintenance;
 
     expect(parsePortableData(legacy)).toEqual(legacy);
   });
@@ -184,6 +209,13 @@ describe('SharedDataService', () => {
       name: 'Manual.pdf',
       content: DOCUMENT_CONTENT,
     });
+    expect(new MaintenanceRepository(db, () => TS).get(1)).toMatchObject({
+      title: 'Service heat pump',
+      itemId: 1,
+      intervalMonths: 12,
+      nextDueDate: '2027-01-01',
+      lastCompletedDate: '2026-01-01',
+    });
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(auth.sessionAccount(token)?.username).toBe('anna');
     expect(auth.credentials('ben')?.account.username).toBe('ben');
@@ -200,6 +232,7 @@ describe('SharedDataService', () => {
       utilities: [],
     };
     delete legacy.documents;
+    delete legacy.maintenance;
 
     service.restore(legacy);
 
@@ -208,6 +241,32 @@ describe('SharedDataService', () => {
       { id: 1, name: 'Manual.pdf', itemId: null, journalEntryId: null },
     ]);
     expect(documents.download(1)?.content).toEqual(DOCUMENT_CONTENT);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  });
+
+  it('keeps maintenance tasks from older exports and clears only dangling item links', () => {
+    service.restore(sampleData());
+    const legacy: RestorableSharedData = {
+      ...sampleData(),
+      items: [],
+      journal: [],
+      subscriptions: [],
+      utilities: [],
+      documents: [],
+    };
+    delete legacy.maintenance;
+
+    service.restore(legacy);
+
+    expect(new MaintenanceRepository(db, () => TS).list()).toMatchObject([
+      {
+        id: 1,
+        title: 'Service heat pump',
+        itemId: null,
+        nextDueDate: '2027-01-01',
+        lastCompletedDate: '2026-01-01',
+      },
+    ]);
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
@@ -221,6 +280,19 @@ describe('SharedDataService', () => {
 
     expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
     expect(snapshot(['items', 'journal_entries', 'users'])).toEqual(before);
+  });
+
+  it('rolls back everything when a maintenance task reference is invalid', () => {
+    db.prepare(
+      "INSERT INTO items (id, name, purchase_date, created_at, updated_at) VALUES (99, 'Old', '2020-01-01', 'x', 'x')",
+    ).run();
+    const data = sampleData();
+    data.maintenance[0].itemId = 999;
+    const tables = ['items', 'journal_entries', 'documents', 'maintenance_tasks', 'users'];
+    const before = snapshot(tables);
+
+    expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
+    expect(snapshot(tables)).toEqual(before);
   });
 
   it('rejects a document whose size does not match its content', () => {

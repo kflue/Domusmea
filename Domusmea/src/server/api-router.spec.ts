@@ -13,6 +13,7 @@ import { EmailSettingsRepository } from './email/email-settings-repository';
 import { ItemRepository } from './items/item-repository';
 import { testClock } from './items/test-clock';
 import { JournalRepository } from './journal/journal-repository';
+import { MaintenanceRepository } from './maintenance/maintenance-repository';
 import { SharedDataService } from './shared-data/shared-data-service';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { UtilityRepository } from './utilities/utility-repository';
@@ -40,6 +41,12 @@ const PROTECTED_ROUTES = [
   ['POST', '/journal'],
   ['PUT', '/journal/1'],
   ['DELETE', '/journal/1'],
+  ['GET', '/maintenance'],
+  ['GET', '/maintenance/1'],
+  ['POST', '/maintenance'],
+  ['PUT', '/maintenance/1'],
+  ['POST', '/maintenance/1/complete'],
+  ['DELETE', '/maintenance/1'],
   ['GET', '/subscriptions'],
   ['GET', '/subscriptions/1'],
   ['POST', '/subscriptions'],
@@ -71,6 +78,7 @@ describe('API router', () => {
     const items = new ItemRepository(db, clock);
     const documents = new DocumentRepository(db, clock.now, testProtection());
     const journal = new JournalRepository(db, clock.now);
+    const maintenance = new MaintenanceRepository(db, clock.now);
     const subscriptions = new SubscriptionRepository(db, clock.now);
     const utilities = new UtilityRepository(db, clock.now);
     const emailSettings = new EmailSettingsRepository(db, testProtection(), clock.now);
@@ -82,6 +90,7 @@ describe('API router', () => {
         items: () => items,
         documents: () => documents,
         journal: () => journal,
+        maintenance: () => maintenance,
         subscriptions: () => subscriptions,
         utilities: () => utilities,
         emailSettings: () => emailSettings,
@@ -136,6 +145,7 @@ describe('API router', () => {
     expect((await send('GET', '/users', cookie)).status).toBe(200);
     expect((await send('GET', '/documents', cookie)).status).toBe(200);
     expect((await send('GET', '/journal', cookie)).status).toBe(200);
+    expect((await send('GET', '/maintenance', cookie)).status).toBe(200);
     expect((await send('GET', '/subscriptions', cookie)).status).toBe(200);
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);
     expect((await send('GET', '/settings/shared-data/export', cookie)).status).toBe(200);
@@ -156,6 +166,7 @@ describe('API router', () => {
       ['DELETE', '/items/1'],
       ['GET', '/documents'],
       ['GET', '/journal'],
+      ['GET', '/maintenance'],
       ['GET', '/subscriptions'],
       ['GET', '/utilities'],
       ['GET', '/settings/shared-data/export'],
