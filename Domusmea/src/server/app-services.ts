@@ -8,6 +8,7 @@ import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createMailer } from './email/mailer';
 import { Clock, ItemRepository } from './items/item-repository';
 import { JournalRepository } from './journal/journal-repository';
+import { MaintenanceRepository } from './maintenance/maintenance-repository';
 import { SharedDataService } from './shared-data/shared-data-service';
 import { startCancellationReminder } from './subscriptions/cancellation-reminder';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
@@ -36,6 +37,7 @@ let auth: AuthRepository | undefined;
 let items: ItemRepository | undefined;
 let documents: DocumentRepository | undefined;
 let journal: JournalRepository | undefined;
+let maintenance: MaintenanceRepository | undefined;
 let subscriptions: SubscriptionRepository | undefined;
 let utilities: UtilityRepository | undefined;
 let emailSettings: EmailSettingsRepository | undefined;
@@ -74,6 +76,11 @@ export function documentRepository(): DocumentRepository {
 export function journalRepository(): JournalRepository {
   journal ??= new JournalRepository(db(), clock.now);
   return journal;
+}
+
+export function maintenanceRepository(): MaintenanceRepository {
+  maintenance ??= new MaintenanceRepository(db(), clock.now);
+  return maintenance;
 }
 
 export function subscriptionRepository(): SubscriptionRepository {

@@ -1,6 +1,7 @@
 import { PortableDocument } from './documents';
 import { Item } from './item';
 import { JournalEntry } from './journal';
+import { MaintenanceTask } from './maintenance';
 import { Subscription } from './subscription';
 import { UtilityEntry } from './utility';
 
@@ -13,6 +14,7 @@ export interface PortableCollections {
   subscriptions: Subscription[];
   utilities: UtilityEntry[];
   documents: PortableDocument[];
+  maintenance: MaintenanceTask[];
 }
 
 export interface PortableData extends PortableCollections {
@@ -21,8 +23,9 @@ export interface PortableData extends PortableCollections {
   exportedAt: string;
 }
 
-export type RestorableSharedData = Omit<PortableData, 'documents'> & {
+export type RestorableSharedData = Omit<PortableData, 'documents' | 'maintenance'> & {
   documents?: PortableDocument[];
+  maintenance?: MaintenanceTask[];
 };
 
 export interface SharedDataRestoreInput {

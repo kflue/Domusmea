@@ -1,14 +1,17 @@
 import { DatabaseSync } from 'node:sqlite';
 import { PortableDocument } from '../../shared/documents';
+import { MaintenanceTask } from '../../shared/maintenance';
 import { PortableCollections, PortableData, RestorableSharedData } from '../../shared/shared-data';
 import { UtilityEntry } from '../../shared/utility';
 import { DataProtection } from '../crypto/data-protection';
 import { DocumentRepository } from '../documents/document-repository';
+import { MaintenanceRepository } from '../maintenance/maintenance-repository';
 
 export class InvalidSharedDataError extends Error {}
 
 export class SharedDataService {
   private readonly documents: DocumentRepository;
+  private readonly maintenance: MaintenanceRepository;
 
   constructor(
     private readonly db: DatabaseSync,
@@ -17,6 +20,7 @@ export class SharedDataService {
     protection: DataProtection,
   ) {
     this.documents = new DocumentRepository(db, now, protection);
+    this.maintenance = new MaintenanceRepository(db, now);
   }
 
   createExport(collections: PortableCollections): PortableData {
@@ -54,6 +58,9 @@ export class SharedDataService {
       if (data.documents !== undefined) {
         this.db.exec('DELETE FROM documents');
       }
+      if (data.maintenance !== undefined) {
+        this.db.exec('DELETE FROM maintenance_tasks');
+      }
       this.db.exec(`DELETE FROM utility_entries;
         DELETE FROM utility_bills;
         DELETE FROM subscription_price_changes;
@@ -68,6 +75,11 @@ export class SharedDataService {
         this.insertDocuments(data.documents);
       } else {
         this.clearDanglingDocumentLinks();
+      }
+      if (data.maintenance !== undefined) {
+        this.insertMaintenance(data.maintenance);
+      } else {
+        this.clearDanglingMaintenanceLinks();
       }
       if (this.db.prepare('PRAGMA foreign_key_check').all().length) {
         throw new InvalidSharedDataError('The shared data contains broken foreign keys.');
@@ -218,6 +230,19 @@ export class SharedDataService {
     }
   }
 
+  private insertMaintenance(tasks: MaintenanceTask[]): void {
+    for (const task of tasks) {
+      this.maintenance.insertRestored(task);
+    }
+  }
+
+  private clearDanglingMaintenanceLinks(): void {
+    this.db.exec(`UPDATE maintenance_tasks SET item_id = NULL
+      WHERE item_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM items WHERE items.id = maintenance_tasks.item_id
+      )`);
+  }
+
   private clearDanglingDocumentLinks(): void {
     this.db.exec(`UPDATE documents SET item_id = NULL
       WHERE item_id IS NOT NULL AND NOT EXISTS (
@@ -267,6 +292,17 @@ function validateReferences(data: RestorableSharedData): void {
       const content = Buffer.from(document.contentBase64, 'base64');
       if (content.length !== document.sizeBytes) {
         throw new InvalidSharedDataError(`Document ${document.id} has an inconsistent size.`);
+      }
+    }
+  }
+  if (data.maintenance !== undefined) {
+    uniqueIds(
+      data.maintenance.map((task) => task.id),
+      'maintenance task',
+    );
+    for (const task of data.maintenance) {
+      if (task.itemId !== null && !itemIds.has(task.itemId)) {
+        throw new InvalidSharedDataError('A maintenance task refers to a missing item.');
       }
     }
   }

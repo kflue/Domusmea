@@ -81,14 +81,19 @@ Workflow rules).
 - Field protection and shared data (ADR 0019, 0020): credentials, session verifiers, sign-in
   addresses, sensitive email fields, document names and document contents use AES-GCM in SQLite,
   with keyed HMAC blind indices for credential lookup. Other shared feature data stays plaintext.
-  `/api/settings/shared-data` exports and restores items, journal, subscriptions, utilities and
-  documents in validated JSON; security tables and current sessions are preserved. Current exports
-  include decrypted base64 document content for transport and re-encrypt it on restore. Older
-  exports without documents preserve existing files and clear only dangling links. Export requires
-  `settings:read` and `documents:read`; restore requires `settings:write` and `documents:write`.
+  `/api/settings/shared-data` exports and restores items, journal, maintenance, subscriptions,
+  utilities and documents in validated JSON; security tables and current sessions are preserved.
+  Current exports include decrypted base64 document content for transport and re-encrypt it on
+  restore. Older exports without documents or maintenance preserve those existing records and clear
+  only dangling links. Export requires `settings:read` and `documents:read`; restore requires
+  `settings:write` and `documents:write`.
 - House file (ADR 0020): `/documents` stores PDF and image files up to 10 MiB each, optionally linked
   to items and journal entries. `documents:read` and `documents:write` are derived from item
   permissions; document names and contents are encrypted while link metadata stays queryable.
+- Maintenance planner `/maintenance` (ADR 0021): recurring tasks with 1–120 calendar-month
+  intervals, optional item links, completion catch-up and derived due statuses. `maintenance:read`
+  and `maintenance:write` derive from journal permissions. Tasks stay plaintext; current shared-data
+  exports include them, while older exports preserve existing tasks and clear only dangling links.
 - Money is integer Rappen (CHF), calendar dates `YYYY-MM-DD` strings (ADR 0004); format with
   `src/shared/format.ts`.
 - Subscriptions `/subscriptions` (ADR 0009, 0016; old `/finance/subscriptions` URLs redirect), API
