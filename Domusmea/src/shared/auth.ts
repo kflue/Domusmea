@@ -7,6 +7,8 @@ export const PERMISSIONS = [
   'items:write',
   'documents:read',
   'documents:write',
+  'maintenance:read',
+  'maintenance:write',
   'journal:read',
   'journal:write',
   'finance:read',

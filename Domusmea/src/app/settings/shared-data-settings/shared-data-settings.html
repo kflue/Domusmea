@@ -24,9 +24,9 @@
       <div class="grid gap-3">
         <h3 class="font-semibold">Portable JSON export</h3>
         <p class="text-sm text-gray-600">
-          Includes items, journal entries, subscriptions, utility bills and documents. Document
-          contents are decrypted for the portable export. User credentials, sessions, sign-ins,
-          roles and email settings are excluded.
+          Includes items, journal entries, maintenance tasks, subscriptions, utility bills and
+          documents. Document contents are decrypted for the portable export. User credentials,
+          sessions, sign-ins, roles and email settings are excluded.
         </p>
         <div>
           <button
@@ -45,9 +45,10 @@
       <div class="grid gap-3 rounded border border-amber-300 bg-amber-50 p-4">
         <h3 class="font-semibold text-amber-950">Restore shared data</h3>
         <p class="text-sm text-amber-900">
-          This replaces the shared collections in the file and re-encrypts included documents. Older
-          exports without documents keep the existing documents and clear only dangling links. User
-          accounts, roles, sessions and email settings are kept. The maximum file size is
+          This replaces the included shared collections and re-encrypts included documents. Older
+          exports without documents or maintenance tasks keep those existing records and clear only
+          dangling links. User accounts, roles, sessions and email settings are kept. The maximum
+          file size is
           {{ maxSharedDataMb }} MB.
         </p>
         <div>

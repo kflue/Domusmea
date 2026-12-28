@@ -1,0 +1,133 @@
+<section class="mx-auto max-w-2xl">
+  <h1 class="mb-6 text-2xl font-semibold">
+    {{ isEdit() ? 'Edit maintenance task' : 'New maintenance task' }}
+  </h1>
+
+  @if (existing.error()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      This maintenance task could not be loaded. It may have been deleted.
+      <a routerLink="/maintenance" class="underline">Back to the maintenance planner</a>
+    </p>
+  } @else if (isEdit() && existing.isLoading()) {
+    <p aria-live="polite">Loading…</p>
+  } @else {
+    @if (list.error()) {
+      <p role="alert" class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-800">
+        The items could not be loaded. You can save the task without an item link and try again
+        later.
+      </p>
+    }
+    <form novalidate (submit)="save($event)" class="grid gap-5">
+      <div>
+        <label for="title" class="block font-medium">
+          Task <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="title"
+          class="field"
+          autocomplete="off"
+          placeholder="Service heat pump"
+          aria-required="true"
+          aria-describedby="title-errors"
+          [attr.aria-invalid]="
+            maintenanceForm.title().touched() && maintenanceForm.title().invalid()
+          "
+          [formField]="maintenanceForm.title"
+        />
+        <app-field-errors errorId="title-errors" [field]="maintenanceForm.title()" />
+      </div>
+
+      <div>
+        <label for="itemId" class="block font-medium">Appliance or building part</label>
+        <select id="itemId" class="field" [formField]="maintenanceForm.itemId">
+          <option value="">None</option>
+          @for (option of itemOptions(); track option.id) {
+            <option [value]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="intervalMonths" class="block font-medium">
+            Repeat every (months) <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="intervalMonths"
+            type="number"
+            class="field"
+            aria-required="true"
+            aria-describedby="intervalMonths-hint intervalMonths-errors"
+            [attr.aria-invalid]="
+              maintenanceForm.intervalMonths().touched() &&
+              maintenanceForm.intervalMonths().invalid()
+            "
+            [formField]="maintenanceForm.intervalMonths"
+          />
+          <p id="intervalMonths-hint" class="mt-1 text-sm text-gray-600">
+            From 1 to 120 months. For example, 12 means yearly.
+          </p>
+          <app-field-errors
+            errorId="intervalMonths-errors"
+            [field]="maintenanceForm.intervalMonths()"
+          />
+        </div>
+        <div>
+          <label for="nextDueDate" class="block font-medium">
+            Next due date <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="nextDueDate"
+            type="date"
+            class="field"
+            aria-required="true"
+            aria-describedby="nextDueDate-errors"
+            [attr.aria-invalid]="
+              maintenanceForm.nextDueDate().touched() && maintenanceForm.nextDueDate().invalid()
+            "
+            [formField]="maintenanceForm.nextDueDate"
+          />
+          <app-field-errors errorId="nextDueDate-errors" [field]="maintenanceForm.nextDueDate()" />
+        </div>
+      </div>
+
+      <div>
+        <label for="notes" class="block font-medium">Notes</label>
+        <textarea
+          id="notes"
+          rows="4"
+          class="field"
+          aria-describedby="notes-errors"
+          [attr.aria-invalid]="
+            maintenanceForm.notes().touched() && maintenanceForm.notes().invalid()
+          "
+          [formField]="maintenanceForm.notes"
+        ></textarea>
+        <app-field-errors errorId="notes-errors" [field]="maintenanceForm.notes()" />
+      </div>
+
+      <div>
+        <label class="flex items-center gap-2 font-medium">
+          <input id="active" type="checkbox" class="h-4 w-4" [formField]="maintenanceForm.active" />
+          Active
+        </label>
+        <p class="mt-1 text-sm text-gray-600">
+          Paused tasks stay in the planner but cannot be completed until reactivated.
+        </p>
+      </div>
+
+      @if (saveError()) {
+        <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+          {{ saveError() }}
+        </p>
+      }
+
+      <div class="flex gap-3">
+        <button type="submit" class="btn-primary" [disabled]="maintenanceForm().submitting()">
+          Save
+        </button>
+        <a routerLink="/maintenance" class="btn-secondary">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

@@ -64,7 +64,7 @@ describe('migration 10: encrypted house-file documents (ADR 0020)', () => {
     db.exec(`INSERT INTO roles (id, name) VALUES (99, 'Custom');
       INSERT INTO role_permissions (role_id, permission) VALUES (99, 'items:read');`);
 
-    migrate(db);
+    migrate(db, 10);
 
     expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 10 });
     expect(
@@ -88,6 +88,51 @@ describe('migration 10: encrypted house-file documents (ADR 0020)', () => {
         expect.objectContaining({ name: 'name', type: 'TEXT' }),
       ]),
     );
+    db.close();
+  });
+});
+
+describe('migration 11: recurring maintenance planner (ADR 0021)', () => {
+  it('adds recurring tasks, derives permissions and preserves tasks when items are deleted', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, 10);
+    db.exec(`INSERT INTO roles (id, name) VALUES (99, 'Custom');
+      INSERT INTO role_permissions (role_id, permission) VALUES
+        (99, 'journal:read'), (99, 'journal:write');
+      INSERT INTO items (id, name, purchase_date, created_at, updated_at)
+        VALUES (1, 'Heat pump', '2020-01-01', 'x', 'x');`);
+
+    migrate(db, 11);
+
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 11 });
+    expect(
+      db
+        .prepare(
+          `SELECT role_id, permission FROM role_permissions
+           WHERE permission LIKE 'maintenance:%' ORDER BY role_id, permission`,
+        )
+        .all(),
+    ).toEqual([
+      { role_id: 1, permission: 'maintenance:read' },
+      { role_id: 1, permission: 'maintenance:write' },
+      { role_id: 2, permission: 'maintenance:read' },
+      { role_id: 2, permission: 'maintenance:write' },
+      { role_id: 3, permission: 'maintenance:read' },
+      { role_id: 99, permission: 'maintenance:read' },
+      { role_id: 99, permission: 'maintenance:write' },
+    ]);
+    db.exec(`INSERT INTO maintenance_tasks
+      (id, title, item_id, interval_months, next_due_date, active, created_at, updated_at)
+      VALUES (1, 'Service', 1, 12, '2027-01-01', 1, 'x', 'x')`);
+    expect(() =>
+      db.exec(`INSERT INTO maintenance_tasks
+        (title, interval_months, next_due_date, active, created_at, updated_at)
+        VALUES ('Invalid', 0, '2027-01-01', 1, 'x', 'x')`),
+    ).toThrow(/CHECK/);
+    db.exec('DELETE FROM items WHERE id = 1');
+    expect(db.prepare('SELECT item_id FROM maintenance_tasks WHERE id = 1').get()).toEqual({
+      item_id: null,
+    });
     db.close();
   });
 });

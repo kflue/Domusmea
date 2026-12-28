@@ -28,7 +28,7 @@ Forgot your password? Stop the server and run `npm run reset-login` in `Domusmea
 Under **Settings → Users and access**, an Owner can add Member and Viewer accounts, change roles and
 delete users. New users receive a temporary password through a separate secure channel and must
 choose their own credentials at the first sign-in. All users work on the same items, documents,
-journal entries, subscriptions and utility data; roles limit their permissions.
+journal entries, maintenance tasks, subscriptions and utility data; roles limit their permissions.
 
 Usernames, scrypt password hashes, session verifiers, sign-in addresses, sensitive email settings,
 document names and document contents are encrypted field by field inside SQLite. Login and session
@@ -42,16 +42,26 @@ an appliance, building part and journal entry, searched, downloaded and deleted.
 accounts can upload and delete; Viewer accounts have read and download access. Deleting a linked item
 or journal entry keeps the document and removes only that link.
 
+## Maintenance planner
+
+**Maintenance planner** manages recurring service, inspections and cleaning with intervals from 1 to
+120 calendar months. Tasks can be linked to an appliance or building part, paused and marked complete
+with an optional completion date. The list shows overdue, due-today, due-soon and scheduled statuses.
+Completion preserves the recurring schedule and catches up missed periods; deleting an item keeps the
+task but removes its item link. Owner and Member accounts can manage tasks, while Viewer accounts have
+read-only access. E-mail reminders are not part of this feature.
+
 ## Shared-data export and restore
 
-**Settings → Shared data export and restore** exchanges items, journal entries, subscriptions,
-utility bills and documents as versioned JSON. Current exports include decrypted base64 document
-contents for transport, so the export file must be protected as confidential data. Export requires
+**Settings → Shared data export and restore** exchanges items, journal entries, maintenance tasks,
+subscriptions, utility bills and documents as versioned JSON. Current exports include decrypted
+base64 document contents for transport, so the export file must be protected as confidential data.
+Export requires
 both settings and document read permission; restore requires both write permissions. User accounts,
 roles, sessions, sign-ins and email settings are excluded. Restoring replaces the shared collections
 in one transaction, re-encrypts included documents and keeps every user and the current session
-intact. Older exports without a document collection preserve existing documents and clear only links
-whose targets no longer exist.
+intact. Older exports without a document or maintenance collection preserve those existing records
+and clear only links whose targets no longer exist.
 
 The UI accepts shared-data files up to 32 MiB; the HTTP parser allows a 36 MiB JSON envelope. Neither
 limit is a SQLite database-size limit. Large document collections may need chunked export in a future

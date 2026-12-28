@@ -15,6 +15,7 @@ Browser ──HTTP──▶ Express (src/server.ts)
                    │   ├─ /items          ──▶ src/server/items/ ──▶ SQLite (src/server/db.ts)
                    │   ├─ /documents      ──▶ src/server/documents/ ─▶ SQLite (encrypted files)
                    │   ├─ /journal        ──▶ src/server/journal/ ──▶ SQLite (repairs)
+                   │   ├─ /maintenance    ──▶ src/server/maintenance/ ─▶ SQLite (recurring tasks)
                    │   ├─ /subscriptions  ──▶ src/server/subscriptions/ ──▶ SQLite (with price history)
                    │   ├─ /utilities      ──▶ src/server/utilities/ ──▶ SQLite (utility bills)
                    │   ├─ /settings/shared-data ─▶ src/server/shared-data/ ──▶ SQLite (shared tables only)
@@ -95,5 +96,6 @@ password is reset with `npm run reset-login` (after `npm run build`), which brin
 | [0018](adr/0018-docker-containerization.md)            | Docker image and compose file for deployment; data in a named volume        |
 | [0019](adr/0019-field-encryption-and-shared-data.md)   | Field protection, multiple users and account-preserving shared-data restore |
 | [0020](adr/0020-encrypted-house-file-documents.md)     | Encrypted document storage, house-file UI and backward-compatible exports   |
+| [0021](adr/0021-recurring-maintenance-planner.md)      | Recurring maintenance, due statuses, permissions and portable task data     |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.

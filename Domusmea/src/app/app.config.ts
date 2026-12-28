@@ -12,6 +12,7 @@ import { itemsNavTopic } from './items/items.nav';
 import { journalFinanceSource } from './journal/journal.finance';
 import { journalNavTopic } from './journal/journal.nav';
 import { provideNavTopic } from './layout/nav-topics';
+import { maintenanceNavTopic } from './maintenance/maintenance.nav';
 import { subscriptionsFinanceSource } from './subscriptions/subscriptions.finance';
 import { subscriptionsNavTopic } from './subscriptions/subscriptions.nav';
 import { utilitiesFinanceSource } from './utilities/utilities.finance';
@@ -30,6 +31,7 @@ export const appConfig: ApplicationConfig = {
     provideNavTopic(utilitiesNavTopic),
     provideNavTopic(subscriptionsNavTopic),
     provideNavTopic(journalNavTopic),
+    provideNavTopic(maintenanceNavTopic),
     // Cost categories of the finance dashboard (ADR 0013, 0017).
     provideFinanceSource(subscriptionsFinanceSource),
     provideFinanceSource(utilitiesFinanceSource),

@@ -1,5 +1,6 @@
 erDiagram
   ITEMS ||--o{ JOURNAL_ENTRIES : "repaired by"
+  ITEMS ||--o{ MAINTENANCE_TASKS : "maintained by"
   ITEMS ||--o{ DOCUMENTS : "documented by"
   JOURNAL_ENTRIES ||--o{ DOCUMENTS : "supported by"
   ROLES ||--o{ ROLE_PERMISSIONS : grants
@@ -43,6 +44,18 @@ erDiagram
     integer item_id FK "nullable, ON DELETE SET NULL"
     integer journal_entry_id FK "nullable, ON DELETE SET NULL"
     blob content "AES-GCM encrypted binary envelope"
+    text created_at
+    text updated_at
+  }
+  MAINTENANCE_TASKS {
+    integer id PK
+    text title
+    integer item_id FK "nullable, ON DELETE SET NULL"
+    integer interval_months "1 to 120 calendar months"
+    text next_due_date
+    text last_completed_date "nullable"
+    text notes "nullable"
+    integer active "0 = paused, 1 = active"
     text created_at
     text updated_at
   }

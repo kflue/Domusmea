@@ -14,6 +14,8 @@ import { ItemRepository } from './items/item-repository';
 import { createItemsRouter } from './items/items-router';
 import { JournalRepository } from './journal/journal-repository';
 import { createJournalRouter } from './journal/journal-router';
+import { MaintenanceRepository } from './maintenance/maintenance-repository';
+import { createMaintenanceRouter } from './maintenance/maintenance-router';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { createSubscriptionsRouter } from './subscriptions/subscriptions-router';
 import { createUtilitiesRouter } from './utilities/utilities-router';
@@ -26,6 +28,7 @@ export interface ApiServices {
   items: () => ItemRepository;
   documents: () => DocumentRepository;
   journal: () => JournalRepository;
+  maintenance: () => MaintenanceRepository;
   subscriptions: () => SubscriptionRepository;
   utilities: () => UtilityRepository;
   emailSettings: () => EmailSettingsRepository;
@@ -82,6 +85,11 @@ export function createApiRouter(services: ApiServices): Router {
     createJournalRouter(services.journal),
   );
   router.use(
+    '/maintenance',
+    requirePermissions({ read: 'maintenance:read', write: 'maintenance:write' }),
+    createMaintenanceRouter(services.maintenance, services.today),
+  );
+  router.use(
     '/subscriptions',
     requirePermissions({ read: 'finance:read', write: 'finance:write' }),
     createSubscriptionsRouter(services.subscriptions),
@@ -103,6 +111,7 @@ export function createApiRouter(services: ApiServices): Router {
         subscriptions: services.subscriptions().list(),
         utilities: services.utilities().list(),
         documents: services.documents().listPortable(),
+        maintenance: services.maintenance().list(),
       }),
       today: services.today,
     }),
