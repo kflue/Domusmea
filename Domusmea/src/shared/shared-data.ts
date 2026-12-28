@@ -1,5 +1,6 @@
 import { PortableDocument } from './documents';
 import { Item } from './item';
+import { InvestmentGoal, ReserveContribution } from './investments';
 import { JournalEntry } from './journal';
 import { MaintenanceTask } from './maintenance';
 import { MeterReading } from './meters';
@@ -11,6 +12,8 @@ export const MAX_SHARED_DATA_BYTES = 32 * 1024 * 1024;
 
 export interface PortableCollections {
   items: Item[];
+  investmentGoals: InvestmentGoal[];
+  reserveContributions: ReserveContribution[];
   journal: JournalEntry[];
   subscriptions: Subscription[];
   utilities: UtilityEntry[];
@@ -27,11 +30,13 @@ export interface PortableData extends PortableCollections {
 
 export type RestorableSharedData = Omit<
   PortableData,
-  'documents' | 'maintenance' | 'meterReadings'
+  'documents' | 'maintenance' | 'meterReadings' | 'investmentGoals' | 'reserveContributions'
 > & {
   documents?: PortableDocument[];
   maintenance?: MaintenanceTask[];
   meterReadings?: MeterReading[];
+  investmentGoals?: InvestmentGoal[];
+  reserveContributions?: ReserveContribution[];
 };
 
 export interface SharedDataRestoreInput {

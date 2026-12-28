@@ -12,6 +12,7 @@ import { DocumentRepository } from './documents/document-repository';
 import { EmailSettingsRepository } from './email/email-settings-repository';
 import { ItemRepository } from './items/item-repository';
 import { testClock } from './items/test-clock';
+import { InvestmentRepository } from './investments/investment-repository';
 import { JournalRepository } from './journal/journal-repository';
 import { MaintenanceRepository } from './maintenance/maintenance-repository';
 import { MeterRepository } from './meters/meter-repository';
@@ -33,6 +34,14 @@ const PROTECTED_ROUTES = [
   ['POST', '/items'],
   ['PUT', '/items/1'],
   ['DELETE', '/items/1'],
+  ['GET', '/investments'],
+  ['GET', '/investments/1'],
+  ['POST', '/investments'],
+  ['PUT', '/investments/1'],
+  ['DELETE', '/investments/1'],
+  ['POST', '/investments/1/contributions'],
+  ['PUT', '/investments/1/contributions/1'],
+  ['DELETE', '/investments/1/contributions/1'],
   ['GET', '/documents'],
   ['POST', '/documents'],
   ['GET', '/documents/1/content'],
@@ -82,6 +91,7 @@ describe('API router', () => {
     const clock = testClock('2026-10-14');
     auth = new AuthRepository(db, () => new Date().toISOString(), testProtection());
     const items = new ItemRepository(db, clock);
+    const investments = new InvestmentRepository(db, clock.now);
     const documents = new DocumentRepository(db, clock.now, testProtection());
     const journal = new JournalRepository(db, clock.now);
     const maintenance = new MaintenanceRepository(db, clock.now);
@@ -95,6 +105,7 @@ describe('API router', () => {
       createApiRouter({
         auth: () => auth,
         items: () => items,
+        investments: () => investments,
         documents: () => documents,
         journal: () => journal,
         maintenance: () => maintenance,
@@ -150,6 +161,7 @@ describe('API router', () => {
     auth.completeSetup(1, 'anna', await hashPassword('a long kitchen password'));
     const cookie = sessionCookie(1);
     expect((await send('POST', '/items', cookie)).status).toBe(201);
+    expect((await send('GET', '/investments', cookie)).status).toBe(200);
     expect((await send('GET', '/users', cookie)).status).toBe(200);
     expect((await send('GET', '/documents', cookie)).status).toBe(200);
     expect((await send('GET', '/journal', cookie)).status).toBe(200);
@@ -170,9 +182,16 @@ describe('API router', () => {
     const cookie = sessionCookie(1);
 
     expect((await send('GET', '/items', cookie)).status).toBe(200);
+    expect((await send('GET', '/investments', cookie)).status).toBe(200);
     for (const [method, path] of [
       ['POST', '/items'],
       ['DELETE', '/items/1'],
+      ['POST', '/investments'],
+      ['PUT', '/investments/1'],
+      ['DELETE', '/investments/1'],
+      ['POST', '/investments/1/contributions'],
+      ['PUT', '/investments/1/contributions/1'],
+      ['DELETE', '/investments/1/contributions/1'],
       ['GET', '/documents'],
       ['GET', '/journal'],
       ['GET', '/maintenance'],

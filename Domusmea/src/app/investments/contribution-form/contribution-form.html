@@ -1,0 +1,92 @@
+<section class="mx-auto max-w-2xl">
+  <h1 class="mb-2 text-2xl font-semibold">
+    {{ isEdit() ? 'Edit reserve contribution' : 'Add reserve contribution' }}
+  </h1>
+  <p class="mb-6 text-gray-600">{{ existing.value()?.title }}</p>
+
+  @if (existing.error()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      This investment goal could not be loaded. It may have been deleted.
+      <a routerLink="/investments" class="underline">Back to Investments &amp; reserves</a>
+    </p>
+  } @else if (existing.isLoading()) {
+    <p aria-live="polite">Loading…</p>
+  } @else if (notFound()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      This reserve contribution could not be found. It may have been deleted.
+      <a routerLink="/investments" class="underline">Back to Investments &amp; reserves</a>
+    </p>
+  } @else {
+    <form novalidate (submit)="save($event)" class="grid gap-5">
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="amount" class="block font-medium">
+            Amount (CHF) <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="amount"
+            inputmode="decimal"
+            class="field"
+            placeholder="500.00"
+            aria-required="true"
+            aria-describedby="amount-errors"
+            [attr.aria-invalid]="
+              contributionForm.amount().touched() && contributionForm.amount().invalid()
+            "
+            [formField]="contributionForm.amount"
+          />
+          <app-field-errors errorId="amount-errors" [field]="contributionForm.amount()" />
+        </div>
+        <div>
+          <label for="contributionDate" class="block font-medium">
+            Contribution date <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="contributionDate"
+            type="date"
+            class="field"
+            aria-required="true"
+            aria-describedby="contributionDate-errors"
+            [attr.aria-invalid]="
+              contributionForm.contributionDate().touched() &&
+              contributionForm.contributionDate().invalid()
+            "
+            [formField]="contributionForm.contributionDate"
+          />
+          <app-field-errors
+            errorId="contributionDate-errors"
+            [field]="contributionForm.contributionDate()"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="notes" class="block font-medium">Notes</label>
+        <textarea
+          id="notes"
+          rows="4"
+          class="field"
+          aria-describedby="notes-errors"
+          [attr.aria-invalid]="
+            contributionForm.notes().touched() && contributionForm.notes().invalid()
+          "
+          [formField]="contributionForm.notes"
+        ></textarea>
+        <app-field-errors errorId="notes-errors" [field]="contributionForm.notes()" />
+      </div>
+
+      @if (saveError()) {
+        <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+          {{ saveError() }}
+        </p>
+      }
+
+      <div class="flex gap-3">
+        <button type="submit" class="btn-primary" [disabled]="contributionForm().submitting()">
+          Save
+        </button>
+        <a routerLink="/investments" class="btn-secondary">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

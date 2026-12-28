@@ -28,8 +28,8 @@ Forgot your password? Stop the server and run `npm run reset-login` in `Domusmea
 Under **Settings → Users and access**, an Owner can add Member and Viewer accounts, change roles and
 delete users. New users receive a temporary password through a separate secure channel and must
 choose their own credentials at the first sign-in. All users work on the same items, documents,
-journal entries, maintenance tasks, meter readings, subscriptions and utility data; roles limit
-their permissions.
+journal entries, maintenance tasks, meter readings, investment goals, reserve contributions,
+subscriptions and utility data; roles limit their permissions.
 
 Usernames, scrypt password hashes, session verifiers, sign-in addresses, sensitive email settings,
 document names and document contents are encrypted field by field inside SQLite. Login and session
@@ -61,16 +61,30 @@ they are not seasonal predictions or billed amounts. Usage above 150% or below 5
 median is flagged after at least three baseline periods, and meter decreases are always highlighted.
 Owner and Member accounts can manage readings; Viewer accounts have read-only access.
 
+## Investment and reserve planner
+
+**Investments & reserves** plans major purchases separately from actual item acquisitions. Each goal
+has an estimated cost, target date and optional item link; dated contributions record the reserve
+built so far. The planner shows saved and remaining amounts, progress, and a monthly reserve
+calculated as the remaining amount divided by the nonnegative calendar months left, rounded up.
+Overdue goals
+show the full remainder as a catch-up reserve. Targets within six months are due soon, and fully
+funded goals take precedence over overdue status. These planning records do not add capex to the
+finance dashboard, so actual item purchases are not counted twice. Owner and Member accounts can
+manage goals and contributions; Viewer accounts have read-only access.
+
 ## Shared-data export and restore
 
 **Settings → Shared data export and restore** exchanges items, journal entries, maintenance tasks,
-meter readings, subscriptions, utility bills and documents as versioned JSON. Current exports
-include decrypted base64 document contents for transport, so the export file must be protected as
-confidential data. Export requires both settings and document read permission; restore requires both
-write permissions. User accounts, roles, sessions, sign-ins and email settings are excluded. Restoring replaces the shared collections
-in one transaction, re-encrypts included documents and keeps every user and the current session
-intact. Older exports without a document, maintenance or meter-reading collection preserve those
-existing records and clear only links whose targets no longer exist.
+meter readings, investment goals, reserve contributions, subscriptions, utility bills and documents
+as versioned JSON. Current exports include decrypted base64 document contents for transport, so the
+export file must be protected as confidential data. Export requires both settings and document read
+permission; restore requires both write permissions. User accounts, roles, sessions, sign-ins and
+email settings are excluded. Restoring replaces the included shared collections in one transaction,
+re-encrypts included documents and keeps every user and the current session intact. Older exports
+without a document, maintenance, meter-reading, investment-goal or reserve-contribution collection
+preserve those existing records and clear only links whose targets no longer exist. Goal and
+contribution collections are handled independently.
 
 The UI accepts shared-data files up to 32 MiB; the HTTP parser allows a 36 MiB JSON envelope. Neither
 limit is a SQLite database-size limit. Large document collections may need chunked export in a future

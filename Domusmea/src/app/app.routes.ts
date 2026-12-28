@@ -21,6 +21,11 @@ export const routes: Routes = [
     loadChildren: () => import('./items/items.routes').then((m) => m.itemRoutes),
   },
   {
+    path: 'investments',
+    canActivate: [signedInGuard],
+    loadChildren: () => import('./investments/investments.routes').then((m) => m.investmentRoutes),
+  },
+  {
     path: 'documents',
     canActivate: [signedInGuard],
     loadChildren: () => import('./documents/documents.routes').then((m) => m.documentRoutes),

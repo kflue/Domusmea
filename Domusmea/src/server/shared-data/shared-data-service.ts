@@ -1,11 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { PortableDocument } from '../../shared/documents';
+import { InvestmentGoal, ReserveContribution } from '../../shared/investments';
 import { MaintenanceTask } from '../../shared/maintenance';
 import { MeterReading } from '../../shared/meters';
 import { PortableCollections, PortableData, RestorableSharedData } from '../../shared/shared-data';
 import { UtilityEntry } from '../../shared/utility';
 import { DataProtection } from '../crypto/data-protection';
 import { DocumentRepository } from '../documents/document-repository';
+import { InvestmentRepository } from '../investments/investment-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
 import { MeterRepository } from '../meters/meter-repository';
 
@@ -13,6 +15,7 @@ export class InvalidSharedDataError extends Error {}
 
 export class SharedDataService {
   private readonly documents: DocumentRepository;
+  private readonly investments: InvestmentRepository;
   private readonly maintenance: MaintenanceRepository;
   private readonly meters: MeterRepository;
 
@@ -23,6 +26,7 @@ export class SharedDataService {
     protection: DataProtection,
   ) {
     this.documents = new DocumentRepository(db, now, protection);
+    this.investments = new InvestmentRepository(db, now);
     this.maintenance = new MaintenanceRepository(db, now);
     this.meters = new MeterRepository(db, now);
   }
@@ -59,6 +63,12 @@ export class SharedDataService {
     try {
       this.db.exec('BEGIN');
       transaction = true;
+      if (data.reserveContributions !== undefined) {
+        this.db.exec('DELETE FROM reserve_contributions');
+      }
+      if (data.investmentGoals !== undefined) {
+        this.db.exec('DELETE FROM investment_goals');
+      }
       if (data.documents !== undefined) {
         this.db.exec('DELETE FROM documents');
       }
@@ -78,6 +88,16 @@ export class SharedDataService {
       this.insertJournal(data);
       this.insertSubscriptions(data, cancellationStates);
       this.insertUtilities(data);
+      if (data.investmentGoals !== undefined) {
+        this.insertInvestmentGoals(data.investmentGoals);
+      } else {
+        this.clearDanglingInvestmentGoalItemLinks();
+      }
+      if (data.reserveContributions !== undefined) {
+        this.insertReserveContributions(data.reserveContributions);
+      } else {
+        this.clearDanglingReserveContributionLinks();
+      }
       if (data.documents !== undefined) {
         this.insertDocuments(data.documents);
       } else {
@@ -230,6 +250,32 @@ export class SharedDataService {
     }
   }
 
+  private insertInvestmentGoals(goals: InvestmentGoal[]): void {
+    for (const goal of goals) {
+      this.investments.insertRestoredGoal(goal);
+    }
+  }
+
+  private insertReserveContributions(contributions: ReserveContribution[]): void {
+    for (const contribution of contributions) {
+      this.investments.insertRestoredContribution(contribution);
+    }
+  }
+
+  private clearDanglingInvestmentGoalItemLinks(): void {
+    this.db.exec(`UPDATE investment_goals SET item_id = NULL
+      WHERE item_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM items WHERE items.id = investment_goals.item_id
+      )`);
+  }
+
+  private clearDanglingReserveContributionLinks(): void {
+    this.db.exec(`DELETE FROM reserve_contributions
+      WHERE NOT EXISTS (
+        SELECT 1 FROM investment_goals WHERE investment_goals.id = reserve_contributions.goal_id
+      )`);
+  }
+
   private insertDocuments(documents: PortableDocument[]): void {
     for (const document of documents) {
       const content = Buffer.from(document.contentBase64, 'base64');
@@ -280,6 +326,13 @@ function validateReferences(data: RestorableSharedData): void {
     data.journal.map((entry) => entry.id),
     'journal entry',
   );
+  const investmentGoalIds =
+    data.investmentGoals === undefined
+      ? undefined
+      : uniqueIds(
+          data.investmentGoals.map((goal) => goal.id),
+          'investment goal',
+        );
   uniqueIds(
     data.subscriptions.map((subscription) => subscription.id),
     'subscription',
@@ -291,6 +344,26 @@ function validateReferences(data: RestorableSharedData): void {
   for (const entry of data.journal) {
     if (entry.itemId !== null && !itemIds.has(entry.itemId)) {
       throw new InvalidSharedDataError('A journal entry refers to a missing item.');
+    }
+  }
+  if (data.investmentGoals !== undefined) {
+    for (const goal of data.investmentGoals) {
+      if (goal.itemId !== null && !itemIds.has(goal.itemId)) {
+        throw new InvalidSharedDataError('An investment goal refers to a missing item.');
+      }
+    }
+  }
+  if (data.reserveContributions !== undefined) {
+    uniqueIds(
+      data.reserveContributions.map((contribution) => contribution.id),
+      'reserve contribution',
+    );
+    if (investmentGoalIds !== undefined) {
+      for (const contribution of data.reserveContributions) {
+        if (!investmentGoalIds.has(contribution.goalId)) {
+          throw new InvalidSharedDataError('A reserve contribution refers to a missing goal.');
+        }
+      }
     }
   }
   if (data.documents !== undefined) {

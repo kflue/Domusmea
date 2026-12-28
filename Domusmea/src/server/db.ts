@@ -287,6 +287,28 @@ const MIGRATIONS: readonly Migration[] = [
      UNIQUE (commodity, read_date)
    );
    CREATE INDEX meter_readings_commodity_date ON meter_readings (commodity, read_date);`,
+  `CREATE TABLE investment_goals (
+     id INTEGER PRIMARY KEY,
+     title TEXT NOT NULL,
+     item_id INTEGER REFERENCES items (id) ON DELETE SET NULL,
+     target_date TEXT NOT NULL,
+     estimated_cost_rappen INTEGER NOT NULL CHECK (estimated_cost_rappen BETWEEN 1 AND 100000000),
+     notes TEXT,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX investment_goals_target ON investment_goals (target_date);
+   CREATE INDEX investment_goals_item ON investment_goals (item_id);
+   CREATE TABLE reserve_contributions (
+     id INTEGER PRIMARY KEY,
+     goal_id INTEGER NOT NULL REFERENCES investment_goals (id) ON DELETE CASCADE,
+     amount_rappen INTEGER NOT NULL CHECK (amount_rappen BETWEEN 1 AND 100000000),
+     contribution_date TEXT NOT NULL,
+     notes TEXT,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX reserve_contributions_goal ON reserve_contributions (goal_id, contribution_date);`,
 ];
 
 export const DEFAULT_DB_PATH = 'data/domusmea.db';

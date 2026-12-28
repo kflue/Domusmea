@@ -175,6 +175,44 @@ describe('migration 12: meter readings and consumption insights (ADR 0022)', () 
   });
 });
 
+describe('migration 13: investment goals and reserve contributions (ADR 0023)', () => {
+  it('adds validated goals, item links and cascading contributions', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, 12);
+    db.exec(`INSERT INTO items (id, name, purchase_date, created_at, updated_at)
+      VALUES (1, 'Heat pump', '2020-01-01', 'x', 'x')`);
+
+    migrate(db, 13);
+
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
+    db.exec(`INSERT INTO investment_goals
+        (id, title, item_id, target_date, estimated_cost_rappen, created_at, updated_at)
+        VALUES (1, 'Replace heat pump', 1, '2027-12-31', 120000, 'x', 'x');
+      INSERT INTO reserve_contributions
+        (id, goal_id, amount_rappen, contribution_date, created_at, updated_at)
+        VALUES (1, 1, 20000, '2026-01-01', 'x', 'x')`);
+    expect(() =>
+      db.exec(`INSERT INTO investment_goals
+        (title, target_date, estimated_cost_rappen, created_at, updated_at)
+        VALUES ('Invalid', '2027-01-01', 0, 'x', 'x')`),
+    ).toThrow(/CHECK/);
+    expect(() =>
+      db.exec(`INSERT INTO reserve_contributions
+        (goal_id, amount_rappen, contribution_date, created_at, updated_at)
+        VALUES (1, 0, '2026-01-01', 'x', 'x')`),
+    ).toThrow(/CHECK/);
+    db.exec('DELETE FROM items WHERE id = 1');
+    expect(db.prepare('SELECT item_id FROM investment_goals WHERE id = 1').get()).toEqual({
+      item_id: null,
+    });
+    db.exec('DELETE FROM investment_goals WHERE id = 1');
+    expect(db.prepare('SELECT COUNT(*) AS count FROM reserve_contributions').get()).toEqual({
+      count: 0,
+    });
+    db.close();
+  });
+});
+
 describe('migration 9: field protection and shared access (ADR 0019)', () => {
   it('adds lookup columns, marks the default setup and seeds shared roles', () => {
     const db = new DatabaseSync(':memory:');

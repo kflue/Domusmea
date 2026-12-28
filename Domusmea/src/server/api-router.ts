@@ -12,6 +12,8 @@ import { EmailSettingsRepository } from './email/email-settings-repository';
 import { createEmailSettingsRouter } from './email/email-settings-router';
 import { ItemRepository } from './items/item-repository';
 import { createItemsRouter } from './items/items-router';
+import { InvestmentRepository } from './investments/investment-repository';
+import { createInvestmentsRouter } from './investments/investments-router';
 import { JournalRepository } from './journal/journal-repository';
 import { createJournalRouter } from './journal/journal-router';
 import { MaintenanceRepository } from './maintenance/maintenance-repository';
@@ -28,6 +30,7 @@ import { createUsersRouter } from './users/users-router';
 export interface ApiServices {
   auth: () => AuthRepository;
   items: () => ItemRepository;
+  investments: () => InvestmentRepository;
   documents: () => DocumentRepository;
   journal: () => JournalRepository;
   maintenance: () => MaintenanceRepository;
@@ -78,6 +81,11 @@ export function createApiRouter(services: ApiServices): Router {
     createItemsRouter(services.items, services.today),
   );
   router.use(
+    '/investments',
+    requirePermissions({ read: 'items:read', write: 'items:write' }),
+    createInvestmentsRouter(services.investments, services.today),
+  );
+  router.use(
     '/documents',
     requirePermissions({ read: 'documents:read', write: 'documents:write' }),
     createDocumentsRouter(services.documents),
@@ -115,6 +123,8 @@ export function createApiRouter(services: ApiServices): Router {
       service: services.sharedData,
       collections: () => ({
         items: services.items().list(),
+        investmentGoals: services.investments().listGoals(),
+        reserveContributions: services.investments().listContributions(),
         journal: services.journal().list(),
         subscriptions: services.subscriptions().list(),
         utilities: services.utilities().list(),

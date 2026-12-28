@@ -6,6 +6,7 @@ import { testProtection } from '../crypto/test-protection';
 import { openDatabase } from '../db';
 import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
+import { InvestmentRepository } from '../investments/investment-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
 import { MeterRepository } from '../meters/meter-repository';
 import { parsePortableData } from './shared-data-input';
@@ -31,6 +32,30 @@ function sampleData(): PortableData {
         model: 'X',
         serialNumber: '123',
         seller: 'Shop',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ],
+    investmentGoals: [
+      {
+        id: 1,
+        title: 'Replace heat pump',
+        itemId: 1,
+        itemName: 'Heat pump',
+        targetDate: '2027-12-31',
+        estimatedCostRappen: 120_000,
+        notes: 'Planned replacement',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ],
+    reserveContributions: [
+      {
+        id: 1,
+        goalId: 1,
+        amountRappen: 20_000,
+        contributionDate: '2026-01-01',
+        notes: 'First reserve',
         createdAt: TS,
         updatedAt: TS,
       },
@@ -143,6 +168,8 @@ describe('SharedDataService', () => {
     expect(
       service.createExport({
         items: data.items,
+        investmentGoals: data.investmentGoals,
+        reserveContributions: data.reserveContributions,
         journal: data.journal,
         subscriptions: data.subscriptions,
         utilities: data.utilities,
@@ -157,6 +184,8 @@ describe('SharedDataService', () => {
     const data = sampleData();
     const exported = service.createExport({
       items: data.items,
+      investmentGoals: data.investmentGoals,
+      reserveContributions: data.reserveContributions,
       journal: data.journal,
       subscriptions: data.subscriptions,
       utilities: data.utilities,
@@ -188,6 +217,14 @@ describe('SharedDataService', () => {
     expect(parsePortableData(legacy)).toEqual(legacy);
   });
 
+  it('accepts an older export without investment collections', () => {
+    const legacy: RestorableSharedData = { ...sampleData() };
+    delete legacy.investmentGoals;
+    delete legacy.reserveContributions;
+
+    expect(parsePortableData(legacy)).toEqual(legacy);
+  });
+
   it('restores all shared collections without changing any security table', () => {
     db.prepare(
       "INSERT INTO items (id, name, purchase_date, created_at, updated_at) VALUES (99, 'Old', '2020-01-01', 'x', 'x')",
@@ -214,6 +251,14 @@ describe('SharedDataService', () => {
     expect(snapshot(tables)).toEqual(before);
     expect(db.prepare('SELECT id, name FROM items').all()).toEqual([{ id: 1, name: 'Heat pump' }]);
     expect(db.prepare('SELECT item_id FROM journal_entries').get()).toEqual({ item_id: 1 });
+    const investments = new InvestmentRepository(db, () => TS);
+    expect(investments.listGoals()).toEqual(sampleData().investmentGoals);
+    expect(investments.listContributions()).toEqual(sampleData().reserveContributions);
+    expect(investments.get(1, '2026-12-28')).toMatchObject({
+      savedRappen: 20_000,
+      remainingRappen: 100_000,
+      monthlyReserveRappen: 8_334,
+    });
     expect(db.prepare('SELECT COUNT(*) AS count FROM subscription_price_changes').get()).toEqual({
       count: 1,
     });
@@ -254,6 +299,8 @@ describe('SharedDataService', () => {
     const legacy: RestorableSharedData = {
       ...sampleData(),
       items: [],
+      investmentGoals: [],
+      reserveContributions: [],
       journal: [],
       subscriptions: [],
       utilities: [],
@@ -276,6 +323,8 @@ describe('SharedDataService', () => {
     const legacy: RestorableSharedData = {
       ...sampleData(),
       items: [],
+      investmentGoals: [],
+      reserveContributions: [],
       journal: [],
       subscriptions: [],
       utilities: [],
@@ -302,6 +351,8 @@ describe('SharedDataService', () => {
     const legacy: RestorableSharedData = {
       ...sampleData(),
       items: [],
+      investmentGoals: [],
+      reserveContributions: [],
       journal: [],
       subscriptions: [],
       utilities: [],
@@ -321,6 +372,115 @@ describe('SharedDataService', () => {
     service.restore({ ...sampleData(), meterReadings: [] });
 
     expect(new MeterRepository(db, () => TS).list()).toEqual([]);
+  });
+
+  it('keeps goals and contributions from older exports and clears dangling item links', () => {
+    service.restore(sampleData());
+    const legacy: RestorableSharedData = {
+      ...sampleData(),
+      items: [],
+      journal: [],
+      subscriptions: [],
+      utilities: [],
+      documents: [],
+      maintenance: [],
+      meterReadings: [],
+    };
+    delete legacy.investmentGoals;
+    delete legacy.reserveContributions;
+
+    service.restore(legacy);
+
+    const investments = new InvestmentRepository(db, () => TS);
+    expect(investments.listGoals()).toMatchObject([
+      { id: 1, title: 'Replace heat pump', itemId: null, itemName: null },
+    ]);
+    expect(investments.listContributions()).toEqual(sampleData().reserveContributions);
+  });
+
+  it('replaces contributions while preserving goals when only goals are absent', () => {
+    service.restore(sampleData());
+    const legacy: RestorableSharedData = {
+      ...sampleData(),
+      reserveContributions: [
+        {
+          ...sampleData().reserveContributions[0],
+          id: 2,
+          amountRappen: 50_000,
+          contributionDate: '2026-02-01',
+        },
+      ],
+    };
+    delete legacy.investmentGoals;
+
+    service.restore(legacy);
+
+    const investments = new InvestmentRepository(db, () => TS);
+    expect(investments.listGoals()).toEqual(sampleData().investmentGoals);
+    expect(investments.listContributions()).toMatchObject([
+      { id: 2, goalId: 1, amountRappen: 50_000 },
+    ]);
+  });
+
+  it('preserves matching contributions and clears dangling ones when contributions are absent', () => {
+    service.restore(sampleData());
+    const investments = new InvestmentRepository(db, () => TS);
+    investments.createGoal({
+      title: 'Old goal',
+      itemId: null,
+      targetDate: '2027-01-01',
+      estimatedCostRappen: 50_000,
+      notes: null,
+    });
+    investments.createContribution(2, {
+      amountRappen: 5_000,
+      contributionDate: '2026-01-02',
+      notes: null,
+    });
+    const data: RestorableSharedData = {
+      ...sampleData(),
+      investmentGoals: [{ ...sampleData().investmentGoals[0], title: 'Updated goal' }],
+    };
+    delete data.reserveContributions;
+
+    service.restore(data);
+
+    expect(investments.listGoals()).toMatchObject([{ id: 1, title: 'Updated goal' }]);
+    expect(investments.listContributions()).toMatchObject([{ id: 1, goalId: 1 }]);
+  });
+
+  it('clears goals and contributions when current exports contain empty collections', () => {
+    service.restore(sampleData());
+
+    service.restore({ ...sampleData(), investmentGoals: [], reserveContributions: [] });
+
+    const investments = new InvestmentRepository(db, () => TS);
+    expect(investments.listGoals()).toEqual([]);
+    expect(investments.listContributions()).toEqual([]);
+  });
+
+  it('rejects an investment goal whose item is missing', () => {
+    const data = sampleData();
+    data.investmentGoals[0].itemId = 999;
+
+    expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM investment_goals').get()).toEqual({
+      count: 0,
+    });
+  });
+
+  it('rolls back when a contribution refers to a missing preserved goal', () => {
+    service.restore(sampleData());
+    const data: RestorableSharedData = {
+      ...sampleData(),
+      reserveContributions: [{ ...sampleData().reserveContributions[0], goalId: 999 }],
+    };
+    delete data.investmentGoals;
+    const tables = ['items', 'investment_goals', 'reserve_contributions', 'users'];
+    const before = snapshot(tables);
+
+    expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
+    expect(snapshot(tables)).toEqual(before);
   });
 
   it('rolls back everything when a reference is invalid', () => {

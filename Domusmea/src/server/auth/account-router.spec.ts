@@ -9,6 +9,7 @@ import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { ItemRepository } from '../items/item-repository';
 import { testClock } from '../items/test-clock';
+import { InvestmentRepository } from '../investments/investment-repository';
 import { JournalRepository } from '../journal/journal-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
 import { MeterRepository } from '../meters/meter-repository';
@@ -37,6 +38,7 @@ describe('account router', () => {
       createApiRouter({
         auth: () => auth,
         items: () => new ItemRepository(db, clock),
+        investments: () => new InvestmentRepository(db, clock.now),
         documents: () => new DocumentRepository(db, clock.now, testProtection()),
         journal: () => new JournalRepository(db, clock.now),
         maintenance: () => new MaintenanceRepository(db, clock.now),

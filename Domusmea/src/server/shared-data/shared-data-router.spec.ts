@@ -13,6 +13,8 @@ const EMPTY: PortableData = {
   version: 1,
   exportedAt: '2026-11-01T10:00:00.000Z',
   items: [],
+  investmentGoals: [],
+  reserveContributions: [],
   journal: [],
   subscriptions: [],
   utilities: [],
@@ -39,6 +41,8 @@ describe('shared-data router', () => {
         service: () => service,
         collections: () => ({
           items: EMPTY.items,
+          investmentGoals: EMPTY.investmentGoals,
+          reserveContributions: EMPTY.reserveContributions,
           journal: EMPTY.journal,
           subscriptions: EMPTY.subscriptions,
           utilities: EMPTY.utilities,
