@@ -12,6 +12,8 @@ const EMPTY: PortableData = {
   version: 1,
   exportedAt: '2026-11-01T10:00:00.000Z',
   items: [],
+  investmentGoals: [],
+  reserveContributions: [],
   journal: [],
   subscriptions: [],
   utilities: [],

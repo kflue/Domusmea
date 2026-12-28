@@ -16,6 +16,7 @@ import {
   documentRepository,
   emailSettingsRepository,
   itemRepository,
+  investmentRepository,
   journalRepository,
   maintenanceRepository,
   meterRepository,
@@ -65,6 +66,7 @@ app.use(
   createApiRouter({
     auth: authRepository,
     items: itemRepository,
+    investments: investmentRepository,
     documents: documentRepository,
     journal: journalRepository,
     maintenance: maintenanceRepository,

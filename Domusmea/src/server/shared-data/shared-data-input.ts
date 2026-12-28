@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_DOCUMENT_BYTES, PortableDocument } from '../../shared/documents';
 import { Item } from '../../shared/item';
+import { InvestmentGoal, ReserveContribution } from '../../shared/investments';
 import { JournalEntry } from '../../shared/journal';
 import { MaintenanceTask } from '../../shared/maintenance';
 import { MeterReading } from '../../shared/meters';
@@ -9,6 +10,10 @@ import { Subscription } from '../../shared/subscription';
 import { UtilityEntry } from '../../shared/utility';
 import { documentInputSchema } from '../documents/document-input';
 import { itemInputSchema } from '../items/item-input';
+import {
+  investmentGoalInputSchema,
+  reserveContributionInputSchema,
+} from '../investments/investment-input';
 import { journalEntryInputSchema } from '../journal/journal-input';
 import { maintenanceInputSchema } from '../maintenance/maintenance-input';
 import { meterReadingInputSchema } from '../meters/meter-input';
@@ -34,6 +39,8 @@ const envelopeSchema = z.strictObject({
   version: z.literal(1),
   exportedAt: z.iso.datetime(),
   items: z.array(z.unknown()).max(100_000),
+  investmentGoals: z.array(z.unknown()).max(100_000).optional(),
+  reserveContributions: z.array(z.unknown()).max(100_000).optional(),
   journal: z.array(z.unknown()).max(100_000),
   subscriptions: z.array(z.unknown()).max(100_000),
   utilities: z.array(z.unknown()).max(100_000),
@@ -48,10 +55,23 @@ export const sharedDataRestoreInputSchema = z.strictObject({
 });
 
 export function parsePortableData(value: unknown): RestorableSharedData {
-  const { documents, maintenance, meterReadings, ...envelope } = envelopeSchema.parse(value);
+  const {
+    documents,
+    maintenance,
+    meterReadings,
+    investmentGoals,
+    reserveContributions,
+    ...envelope
+  } = envelopeSchema.parse(value);
   return {
     ...envelope,
     items: envelope.items.map(parseItem),
+    ...(investmentGoals !== undefined
+      ? { investmentGoals: investmentGoals.map(parseInvestmentGoal) }
+      : {}),
+    ...(reserveContributions !== undefined
+      ? { reserveContributions: reserveContributions.map(parseReserveContribution) }
+      : {}),
     journal: envelope.journal.map(parseJournalEntry),
     subscriptions: envelope.subscriptions.map(parseSubscription),
     utilities: envelope.utilities.map(parseUtilityEntry),
@@ -65,6 +85,30 @@ function parseItem(value: unknown): Item {
   const record = asRecord(value);
   const input = itemInputSchema.parse(omit(record, ['id', 'createdAt', 'updatedAt']));
   return { ...input, ...metadata(record) } as Item;
+}
+
+function parseInvestmentGoal(value: unknown): InvestmentGoal {
+  const record = asRecord(value);
+  const input = investmentGoalInputSchema.parse(
+    omit(record, ['id', 'itemName', 'createdAt', 'updatedAt']),
+  );
+  return {
+    ...input,
+    ...metadata(record),
+    itemName: typeof record['itemName'] === 'string' ? record['itemName'] : null,
+  };
+}
+
+function parseReserveContribution(value: unknown): ReserveContribution {
+  const record = asRecord(value);
+  const input = reserveContributionInputSchema.parse(
+    omit(record, ['id', 'goalId', 'createdAt', 'updatedAt']),
+  );
+  return {
+    ...input,
+    goalId: z.number().int().positive().parse(record['goalId']),
+    ...metadata(record),
+  };
 }
 
 function parseJournalEntry(value: unknown): JournalEntry {

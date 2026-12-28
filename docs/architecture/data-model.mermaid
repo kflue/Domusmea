@@ -2,6 +2,8 @@ erDiagram
   ITEMS ||--o{ JOURNAL_ENTRIES : "repaired by"
   ITEMS ||--o{ MAINTENANCE_TASKS : "maintained by"
   ITEMS ||--o{ DOCUMENTS : "documented by"
+  ITEMS ||--o{ INVESTMENT_GOALS : "planned for"
+  INVESTMENT_GOALS ||--o{ RESERVE_CONTRIBUTIONS : "funded by"
   JOURNAL_ENTRIES ||--o{ DOCUMENTS : "supported by"
   ROLES ||--o{ ROLE_PERMISSIONS : grants
   ROLES ||--o{ USERS : "assigned to"
@@ -64,6 +66,25 @@ erDiagram
     text commodity "electricity, water or wastewater"
     integer value_milli "cumulative thousandths of the unit"
     text read_date "UNIQUE with commodity"
+    text notes "nullable"
+    text created_at
+    text updated_at
+  }
+  INVESTMENT_GOALS {
+    integer id PK
+    text title
+    integer item_id FK "nullable, ON DELETE SET NULL"
+    text target_date
+    integer estimated_cost_rappen "1 to 100000000"
+    text notes "nullable"
+    text created_at
+    text updated_at
+  }
+  RESERVE_CONTRIBUTIONS {
+    integer id PK
+    integer goal_id FK "ON DELETE CASCADE"
+    integer amount_rappen "1 to 100000000"
+    text contribution_date
     text notes "nullable"
     text created_at
     text updated_at

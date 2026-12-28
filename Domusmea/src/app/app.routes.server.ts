@@ -7,6 +7,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'setup', renderMode: RenderMode.Client },
   { path: 'items', renderMode: RenderMode.Client },
   { path: 'items/**', renderMode: RenderMode.Client },
+  { path: 'investments', renderMode: RenderMode.Client },
+  { path: 'investments/**', renderMode: RenderMode.Client },
   { path: 'documents', renderMode: RenderMode.Client },
   { path: 'journal', renderMode: RenderMode.Client },
   { path: 'journal/**', renderMode: RenderMode.Client },

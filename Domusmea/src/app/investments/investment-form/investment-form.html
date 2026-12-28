@@ -1,0 +1,110 @@
+<section class="mx-auto max-w-2xl">
+  <h1 class="mb-6 text-2xl font-semibold">
+    {{ isEdit() ? 'Edit investment goal' : 'New investment goal' }}
+  </h1>
+
+  @if (existing.error()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      This investment goal could not be loaded. It may have been deleted.
+      <a routerLink="/investments" class="underline">Back to Investments &amp; reserves</a>
+    </p>
+  } @else if (isEdit() && existing.isLoading()) {
+    <p aria-live="polite">Loading…</p>
+  } @else {
+    <form novalidate (submit)="save($event)" class="grid gap-5">
+      <div>
+        <label for="title" class="block font-medium">
+          Investment <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="title"
+          class="field"
+          autocomplete="off"
+          placeholder="Replace heat pump"
+          aria-required="true"
+          aria-describedby="title-errors"
+          [attr.aria-invalid]="investmentForm.title().touched() && investmentForm.title().invalid()"
+          [formField]="investmentForm.title"
+        />
+        <app-field-errors errorId="title-errors" [field]="investmentForm.title()" />
+      </div>
+
+      <div>
+        <label for="itemId" class="block font-medium">Appliance or building part</label>
+        <select id="itemId" class="field" [formField]="investmentForm.itemId">
+          <option value="">None</option>
+          @for (option of itemOptions(); track option.id) {
+            <option [value]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="targetDate" class="block font-medium">
+            Target date <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="targetDate"
+            type="date"
+            class="field"
+            aria-required="true"
+            aria-describedby="targetDate-errors"
+            [attr.aria-invalid]="
+              investmentForm.targetDate().touched() && investmentForm.targetDate().invalid()
+            "
+            [formField]="investmentForm.targetDate"
+          />
+          <app-field-errors errorId="targetDate-errors" [field]="investmentForm.targetDate()" />
+        </div>
+        <div>
+          <label for="estimatedCost" class="block font-medium">
+            Estimated cost (CHF) <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="estimatedCost"
+            inputmode="decimal"
+            class="field"
+            placeholder="12000.00"
+            aria-required="true"
+            aria-describedby="estimatedCost-errors"
+            [attr.aria-invalid]="
+              investmentForm.estimatedCost().touched() && investmentForm.estimatedCost().invalid()
+            "
+            [formField]="investmentForm.estimatedCost"
+          />
+          <app-field-errors
+            errorId="estimatedCost-errors"
+            [field]="investmentForm.estimatedCost()"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="notes" class="block font-medium">Notes</label>
+        <textarea
+          id="notes"
+          rows="4"
+          class="field"
+          aria-describedby="notes-errors"
+          [attr.aria-invalid]="investmentForm.notes().touched() && investmentForm.notes().invalid()"
+          [formField]="investmentForm.notes"
+        ></textarea>
+        <app-field-errors errorId="notes-errors" [field]="investmentForm.notes()" />
+      </div>
+
+      @if (saveError()) {
+        <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+          {{ saveError() }}
+        </p>
+      }
+
+      <div class="flex gap-3">
+        <button type="submit" class="btn-primary" [disabled]="investmentForm().submitting()">
+          Save
+        </button>
+        <a routerLink="/investments" class="btn-secondary">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

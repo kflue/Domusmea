@@ -1,16 +1,19 @@
 # Data model
 
-The SQLite schema after migration 12 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
+The SQLite schema after migration 13 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
 calendar dates `YYYY-MM-DD` and timestamps ISO 8601 UTC, all stored as `TEXT` or `INTEGER` (ADR
 0004). Capex is derived from `items.purchase_date` and `items.cost_rappen`; no totals are stored.
-Shared feature data remains plaintext except for encrypted credentials, sensitive operational fields,
-and document names and contents as described in ADR 0019 and ADR 0020.
+Investment goals and reserve contributions are planning data and do not feed dashboard capex (ADR
+0023). Shared feature data remains plaintext except for encrypted credentials, sensitive operational
+fields, and document names and contents as described in ADR 0019 and ADR 0020.
 
 ```mermaid
 erDiagram
   ITEMS ||--o{ JOURNAL_ENTRIES : "repaired by"
   ITEMS ||--o{ MAINTENANCE_TASKS : "maintained by"
   ITEMS ||--o{ DOCUMENTS : "documented by"
+  ITEMS ||--o{ INVESTMENT_GOALS : "planned for"
+  INVESTMENT_GOALS ||--o{ RESERVE_CONTRIBUTIONS : "funded by"
   JOURNAL_ENTRIES ||--o{ DOCUMENTS : "supported by"
   ROLES ||--o{ ROLE_PERMISSIONS : grants
   ROLES ||--o{ USERS : "assigned to"
@@ -73,6 +76,25 @@ erDiagram
     text commodity "electricity, water or wastewater"
     integer value_milli "cumulative thousandths of the unit"
     text read_date "UNIQUE with commodity"
+    text notes "nullable"
+    text created_at
+    text updated_at
+  }
+  INVESTMENT_GOALS {
+    integer id PK
+    text title
+    integer item_id FK "nullable, ON DELETE SET NULL"
+    text target_date
+    integer estimated_cost_rappen "1 to 100000000"
+    text notes "nullable"
+    text created_at
+    text updated_at
+  }
+  RESERVE_CONTRIBUTIONS {
+    integer id PK
+    integer goal_id FK "ON DELETE CASCADE"
+    integer amount_rappen "1 to 100000000"
+    text contribution_date
     text notes "nullable"
     text created_at
     text updated_at
@@ -161,5 +183,6 @@ erDiagram
 
 Indexes: `items_warranty_pending`, `journal_entries_date`, `journal_entries_item`,
 `documents_item`, `documents_journal_entry`, `maintenance_tasks_due`, `maintenance_tasks_item`,
-`meter_readings_commodity_date`, `sessions_user`, `sessions_token_lookup`,
-`users_username_lookup`, `sign_ins_user`, `utility_entries_commodity`, `utility_entries_bill`.
+`meter_readings_commodity_date`, `investment_goals_target`, `investment_goals_item`,
+`reserve_contributions_goal`, `sessions_user`, `sessions_token_lookup`, `users_username_lookup`,
+`sign_ins_user`, `utility_entries_commodity`, `utility_entries_bill`.

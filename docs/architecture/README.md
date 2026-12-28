@@ -19,6 +19,7 @@ Browser ──HTTP──▶ Express (src/server.ts)
                    │   ├─ /subscriptions  ──▶ src/server/subscriptions/ ──▶ SQLite (with price history)
                    │   ├─ /utilities      ──▶ src/server/utilities/ ──▶ SQLite (utility bills)
                    │   ├─ /meters         ──▶ src/server/meters/ ─────▶ SQLite (meter readings)
+                   │   ├─ /investments    ──▶ src/server/investments/ ─▶ SQLite (goals and reserves)
                    │   ├─ /settings/shared-data ─▶ src/server/shared-data/ ──▶ SQLite (shared tables only)
                    │   └─ /settings/email ──▶ src/server/email/ ──▶ SQLite, SMTP (test email)
                    ├─ static files (dist/browser)
@@ -99,5 +100,6 @@ password is reset with `npm run reset-login` (after `npm run build`), which brin
 | [0020](adr/0020-encrypted-house-file-documents.md)     | Encrypted document storage, house-file UI and backward-compatible exports   |
 | [0021](adr/0021-recurring-maintenance-planner.md)      | Recurring maintenance, due statuses, permissions and portable task data     |
 | [0022](adr/0022-meter-insights.md)                     | Meter readings, median forecasts, anomalies and portable reading data       |
+| [0023](adr/0023-investment-and-reserve-planner.md)     | Investment goals, reserve forecasts and portable planning data              |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.
