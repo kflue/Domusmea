@@ -81,12 +81,12 @@ Workflow rules).
 - Field protection and shared data (ADR 0019, 0020): credentials, session verifiers, sign-in
   addresses, sensitive email fields, document names and document contents use AES-GCM in SQLite,
   with keyed HMAC blind indices for credential lookup. Other shared feature data stays plaintext.
-  `/api/settings/shared-data` exports and restores items, journal, maintenance, subscriptions,
-  utilities and documents in validated JSON; security tables and current sessions are preserved.
-  Current exports include decrypted base64 document content for transport and re-encrypt it on
-  restore. Older exports without documents or maintenance preserve those existing records and clear
-  only dangling links. Export requires `settings:read` and `documents:read`; restore requires
-  `settings:write` and `documents:write`.
+  `/api/settings/shared-data` exports and restores items, journal, maintenance, meter readings,
+  subscriptions, utilities and documents in validated JSON; security tables and current sessions are
+  preserved. Current exports include decrypted base64 document content for transport and re-encrypt
+  it on restore. Older exports without documents, maintenance or meter readings preserve those
+  existing records and clear only dangling links. Export requires `settings:read` and
+  `documents:read`; restore requires `settings:write` and `documents:write`.
 - House file (ADR 0020): `/documents` stores PDF and image files up to 10 MiB each, optionally linked
   to items and journal entries. `documents:read` and `documents:write` are derived from item
   permissions; document names and contents are encrypted while link metadata stays queryable.
@@ -94,6 +94,10 @@ Workflow rules).
   intervals, optional item links, completion catch-up and derived due statuses. `maintenance:read`
   and `maintenance:write` derive from journal permissions. Tasks stay plaintext; current shared-data
   exports include them, while older exports preserve existing tasks and clear only dangling links.
+- Meter insights `/meters` (ADR 0022): cumulative electricity, water and waste water readings with
+  daily consumption, median-based 30-day/annual forecasts and high/low/decrease anomalies. API and
+  write guards use `finance:*`; derived insights stay in `src/shared/meters.ts` and are not stored.
+  Current shared-data exports include readings; older exports preserve them.
 - Money is integer Rappen (CHF), calendar dates `YYYY-MM-DD` strings (ADR 0004); format with
   `src/shared/format.ts`.
 - Subscriptions `/subscriptions` (ADR 0009, 0016; old `/finance/subscriptions` URLs redirect), API

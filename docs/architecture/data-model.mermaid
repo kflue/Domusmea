@@ -59,6 +59,15 @@ erDiagram
     text created_at
     text updated_at
   }
+  METER_READINGS {
+    integer id PK
+    text commodity "electricity, water or wastewater"
+    integer value_milli "cumulative thousandths of the unit"
+    text read_date "UNIQUE with commodity"
+    text notes "nullable"
+    text created_at
+    text updated_at
+  }
   SUBSCRIPTIONS {
     integer id PK
     text name

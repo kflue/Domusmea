@@ -18,6 +18,7 @@ const EMPTY: PortableData = {
   utilities: [],
   documents: [],
   maintenance: [],
+  meterReadings: [],
 };
 
 describe('shared-data router', () => {
@@ -43,6 +44,7 @@ describe('shared-data router', () => {
           utilities: EMPTY.utilities,
           documents: EMPTY.documents,
           maintenance: EMPTY.maintenance,
+          meterReadings: EMPTY.meterReadings,
         }),
         today: () => '2026-11-01',
       }),

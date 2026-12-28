@@ -46,6 +46,11 @@ export const routes: Routes = [
     loadChildren: () => import('./utilities/utilities.routes').then((m) => m.utilityRoutes),
   },
   {
+    path: 'meters',
+    canActivate: [signedInGuard],
+    loadChildren: () => import('./meters/meters.routes').then((m) => m.meterRoutes),
+  },
+  {
     path: 'subscriptions',
     canActivate: [signedInGuard],
     loadChildren: () =>

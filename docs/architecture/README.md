@@ -18,6 +18,7 @@ Browser ──HTTP──▶ Express (src/server.ts)
                    │   ├─ /maintenance    ──▶ src/server/maintenance/ ─▶ SQLite (recurring tasks)
                    │   ├─ /subscriptions  ──▶ src/server/subscriptions/ ──▶ SQLite (with price history)
                    │   ├─ /utilities      ──▶ src/server/utilities/ ──▶ SQLite (utility bills)
+                   │   ├─ /meters         ──▶ src/server/meters/ ─────▶ SQLite (meter readings)
                    │   ├─ /settings/shared-data ─▶ src/server/shared-data/ ──▶ SQLite (shared tables only)
                    │   └─ /settings/email ──▶ src/server/email/ ──▶ SQLite, SMTP (test email)
                    ├─ static files (dist/browser)
@@ -97,5 +98,6 @@ password is reset with `npm run reset-login` (after `npm run build`), which brin
 | [0019](adr/0019-field-encryption-and-shared-data.md)   | Field protection, multiple users and account-preserving shared-data restore |
 | [0020](adr/0020-encrypted-house-file-documents.md)     | Encrypted document storage, house-file UI and backward-compatible exports   |
 | [0021](adr/0021-recurring-maintenance-planner.md)      | Recurring maintenance, due statuses, permissions and portable task data     |
+| [0022](adr/0022-meter-insights.md)                     | Meter readings, median forecasts, anomalies and portable reading data       |
 
 New decisions get the next number; superseded ADRs stay and are marked as such.

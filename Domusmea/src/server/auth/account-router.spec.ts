@@ -11,6 +11,7 @@ import { ItemRepository } from '../items/item-repository';
 import { testClock } from '../items/test-clock';
 import { JournalRepository } from '../journal/journal-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
+import { MeterRepository } from '../meters/meter-repository';
 import { SharedDataService } from '../shared-data/shared-data-service';
 import { SubscriptionRepository } from '../subscriptions/subscription-repository';
 import { UtilityRepository } from '../utilities/utility-repository';
@@ -39,6 +40,7 @@ describe('account router', () => {
         documents: () => new DocumentRepository(db, clock.now, testProtection()),
         journal: () => new JournalRepository(db, clock.now),
         maintenance: () => new MaintenanceRepository(db, clock.now),
+        meters: () => new MeterRepository(db, clock.now),
         subscriptions: () => new SubscriptionRepository(db, clock.now),
         utilities: () => new UtilityRepository(db, clock.now),
         emailSettings: () => new EmailSettingsRepository(db, testProtection(), clock.now),

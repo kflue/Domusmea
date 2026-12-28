@@ -1,17 +1,20 @@
 import { DatabaseSync } from 'node:sqlite';
 import { PortableDocument } from '../../shared/documents';
 import { MaintenanceTask } from '../../shared/maintenance';
+import { MeterReading } from '../../shared/meters';
 import { PortableCollections, PortableData, RestorableSharedData } from '../../shared/shared-data';
 import { UtilityEntry } from '../../shared/utility';
 import { DataProtection } from '../crypto/data-protection';
 import { DocumentRepository } from '../documents/document-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
+import { MeterRepository } from '../meters/meter-repository';
 
 export class InvalidSharedDataError extends Error {}
 
 export class SharedDataService {
   private readonly documents: DocumentRepository;
   private readonly maintenance: MaintenanceRepository;
+  private readonly meters: MeterRepository;
 
   constructor(
     private readonly db: DatabaseSync,
@@ -21,6 +24,7 @@ export class SharedDataService {
   ) {
     this.documents = new DocumentRepository(db, now, protection);
     this.maintenance = new MaintenanceRepository(db, now);
+    this.meters = new MeterRepository(db, now);
   }
 
   createExport(collections: PortableCollections): PortableData {
@@ -61,6 +65,9 @@ export class SharedDataService {
       if (data.maintenance !== undefined) {
         this.db.exec('DELETE FROM maintenance_tasks');
       }
+      if (data.meterReadings !== undefined) {
+        this.db.exec('DELETE FROM meter_readings');
+      }
       this.db.exec(`DELETE FROM utility_entries;
         DELETE FROM utility_bills;
         DELETE FROM subscription_price_changes;
@@ -80,6 +87,9 @@ export class SharedDataService {
         this.insertMaintenance(data.maintenance);
       } else {
         this.clearDanglingMaintenanceLinks();
+      }
+      if (data.meterReadings !== undefined) {
+        this.insertMeterReadings(data.meterReadings);
       }
       if (this.db.prepare('PRAGMA foreign_key_check').all().length) {
         throw new InvalidSharedDataError('The shared data contains broken foreign keys.');
@@ -236,6 +246,12 @@ export class SharedDataService {
     }
   }
 
+  private insertMeterReadings(readings: MeterReading[]): void {
+    for (const reading of readings) {
+      this.meters.insertRestored(reading);
+    }
+  }
+
   private clearDanglingMaintenanceLinks(): void {
     this.db.exec(`UPDATE maintenance_tasks SET item_id = NULL
       WHERE item_id IS NOT NULL AND NOT EXISTS (
@@ -304,6 +320,20 @@ function validateReferences(data: RestorableSharedData): void {
       if (task.itemId !== null && !itemIds.has(task.itemId)) {
         throw new InvalidSharedDataError('A maintenance task refers to a missing item.');
       }
+    }
+  }
+  if (data.meterReadings !== undefined) {
+    uniqueIds(
+      data.meterReadings.map((reading) => reading.id),
+      'meter reading',
+    );
+    const commodityDates = new Set<string>();
+    for (const reading of data.meterReadings) {
+      const key = `${reading.commodity}:${reading.readDate}`;
+      if (commodityDates.has(key)) {
+        throw new InvalidSharedDataError('Duplicate meter reading commodity and date.');
+      }
+      commodityDates.add(key);
     }
   }
   for (const [billId, entries] of groupBills(data.utilities)) {

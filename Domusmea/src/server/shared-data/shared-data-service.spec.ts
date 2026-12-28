@@ -7,6 +7,7 @@ import { openDatabase } from '../db';
 import { DocumentRepository } from '../documents/document-repository';
 import { EmailSettingsRepository } from '../email/email-settings-repository';
 import { MaintenanceRepository } from '../maintenance/maintenance-repository';
+import { MeterRepository } from '../meters/meter-repository';
 import { parsePortableData } from './shared-data-input';
 import { InvalidSharedDataError, SharedDataService } from './shared-data-service';
 
@@ -106,6 +107,17 @@ function sampleData(): PortableData {
         updatedAt: TS,
       },
     ],
+    meterReadings: [
+      {
+        id: 1,
+        commodity: 'electricity',
+        valueMilli: 1_234_500,
+        readDate: '2026-01-01',
+        notes: 'Main meter',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ],
   };
 }
 
@@ -136,6 +148,7 @@ describe('SharedDataService', () => {
         utilities: data.utilities,
         documents: data.documents,
         maintenance: data.maintenance,
+        meterReadings: data.meterReadings,
       }),
     ).toEqual(data);
   });
@@ -149,6 +162,7 @@ describe('SharedDataService', () => {
       utilities: data.utilities,
       documents: data.documents,
       maintenance: data.maintenance,
+      meterReadings: data.meterReadings,
     });
     expect(parsePortableData(exported)).toEqual(data);
   });
@@ -163,6 +177,13 @@ describe('SharedDataService', () => {
   it('accepts an older export without a maintenance collection', () => {
     const legacy: RestorableSharedData = { ...sampleData() };
     delete legacy.maintenance;
+
+    expect(parsePortableData(legacy)).toEqual(legacy);
+  });
+
+  it('accepts an older export without a meter-reading collection', () => {
+    const legacy: RestorableSharedData = { ...sampleData() };
+    delete legacy.meterReadings;
 
     expect(parsePortableData(legacy)).toEqual(legacy);
   });
@@ -215,6 +236,12 @@ describe('SharedDataService', () => {
       intervalMonths: 12,
       nextDueDate: '2027-01-01',
       lastCompletedDate: '2026-01-01',
+    });
+    expect(new MeterRepository(db, () => TS).get(1)).toMatchObject({
+      commodity: 'electricity',
+      valueMilli: 1_234_500,
+      readDate: '2026-01-01',
+      notes: 'Main meter',
     });
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(auth.sessionAccount(token)?.username).toBe('anna');
@@ -270,6 +297,32 @@ describe('SharedDataService', () => {
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
+  it('keeps meter readings from older exports', () => {
+    service.restore(sampleData());
+    const legacy: RestorableSharedData = {
+      ...sampleData(),
+      items: [],
+      journal: [],
+      subscriptions: [],
+      utilities: [],
+      documents: [],
+      maintenance: [],
+    };
+    delete legacy.meterReadings;
+
+    service.restore(legacy);
+
+    expect(new MeterRepository(db, () => TS).list()).toEqual(sampleData().meterReadings);
+  });
+
+  it('replaces meter readings when a current export contains an empty collection', () => {
+    service.restore(sampleData());
+
+    service.restore({ ...sampleData(), meterReadings: [] });
+
+    expect(new MeterRepository(db, () => TS).list()).toEqual([]);
+  });
+
   it('rolls back everything when a reference is invalid', () => {
     db.prepare(
       "INSERT INTO items (id, name, purchase_date, created_at, updated_at) VALUES (99, 'Old', '2020-01-01', 'x', 'x')",
@@ -289,6 +342,17 @@ describe('SharedDataService', () => {
     const data = sampleData();
     data.maintenance[0].itemId = 999;
     const tables = ['items', 'journal_entries', 'documents', 'maintenance_tasks', 'users'];
+    const before = snapshot(tables);
+
+    expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
+    expect(snapshot(tables)).toEqual(before);
+  });
+
+  it('rolls back everything when a meter-reading commodity date is duplicated', () => {
+    service.restore(sampleData());
+    const data = sampleData();
+    data.meterReadings.push({ ...data.meterReadings[0], id: 2 });
+    const tables = ['items', 'documents', 'maintenance_tasks', 'meter_readings', 'users'];
     const before = snapshot(tables);
 
     expect(() => service.restore(data)).toThrow(InvalidSharedDataError);
