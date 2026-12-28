@@ -17,6 +17,7 @@ const EMPTY: PortableData = {
   utilities: [],
   documents: [],
   maintenance: [],
+  meterReadings: [],
 };
 
 async function settle() {

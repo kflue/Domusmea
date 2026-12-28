@@ -137,6 +137,44 @@ describe('migration 11: recurring maintenance planner (ADR 0021)', () => {
   });
 });
 
+describe('migration 12: meter readings and consumption insights (ADR 0022)', () => {
+  it('adds validated readings with one reading per commodity and date', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, 11);
+
+    migrate(db, 12);
+
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+    expect(db.prepare('PRAGMA table_info(meter_readings)').all()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'commodity', type: 'TEXT' }),
+        expect.objectContaining({ name: 'value_milli', type: 'INTEGER' }),
+        expect.objectContaining({ name: 'read_date', type: 'TEXT' }),
+      ]),
+    );
+    db.exec(`INSERT INTO meter_readings
+      (id, commodity, value_milli, read_date, created_at, updated_at)
+      VALUES (1, 'electricity', 1000, '2026-01-01', 'x', 'x'),
+             (2, 'water', 2000, '2026-01-01', 'x', 'x')`);
+    expect(() =>
+      db.exec(`INSERT INTO meter_readings
+        (commodity, value_milli, read_date, created_at, updated_at)
+        VALUES ('electricity', 1001, '2026-01-01', 'x', 'x')`),
+    ).toThrow(/UNIQUE/);
+    expect(() =>
+      db.exec(`INSERT INTO meter_readings
+        (commodity, value_milli, read_date, created_at, updated_at)
+        VALUES ('garbage', 1000, '2026-01-02', 'x', 'x')`),
+    ).toThrow(/CHECK/);
+    expect(() =>
+      db.exec(`INSERT INTO meter_readings
+        (commodity, value_milli, read_date, created_at, updated_at)
+        VALUES ('electricity', -1, '2026-01-02', 'x', 'x')`),
+    ).toThrow(/CHECK/);
+    db.close();
+  });
+});
+
 describe('migration 9: field protection and shared access (ADR 0019)', () => {
   it('adds lookup columns, marks the default setup and seeds shared roles', () => {
     const db = new DatabaseSync(':memory:');

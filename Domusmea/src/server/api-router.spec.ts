@@ -14,6 +14,7 @@ import { ItemRepository } from './items/item-repository';
 import { testClock } from './items/test-clock';
 import { JournalRepository } from './journal/journal-repository';
 import { MaintenanceRepository } from './maintenance/maintenance-repository';
+import { MeterRepository } from './meters/meter-repository';
 import { SharedDataService } from './shared-data/shared-data-service';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { UtilityRepository } from './utilities/utility-repository';
@@ -57,6 +58,11 @@ const PROTECTED_ROUTES = [
   ['POST', '/utilities'],
   ['PUT', '/utilities/1'],
   ['DELETE', '/utilities/1'],
+  ['GET', '/meters'],
+  ['GET', '/meters/1'],
+  ['POST', '/meters'],
+  ['PUT', '/meters/1'],
+  ['DELETE', '/meters/1'],
   ['GET', '/settings/shared-data/export'],
   ['POST', '/settings/shared-data/restore'],
   ['GET', '/settings/email'],
@@ -79,6 +85,7 @@ describe('API router', () => {
     const documents = new DocumentRepository(db, clock.now, testProtection());
     const journal = new JournalRepository(db, clock.now);
     const maintenance = new MaintenanceRepository(db, clock.now);
+    const meters = new MeterRepository(db, clock.now);
     const subscriptions = new SubscriptionRepository(db, clock.now);
     const utilities = new UtilityRepository(db, clock.now);
     const emailSettings = new EmailSettingsRepository(db, testProtection(), clock.now);
@@ -91,6 +98,7 @@ describe('API router', () => {
         documents: () => documents,
         journal: () => journal,
         maintenance: () => maintenance,
+        meters: () => meters,
         subscriptions: () => subscriptions,
         utilities: () => utilities,
         emailSettings: () => emailSettings,
@@ -148,6 +156,7 @@ describe('API router', () => {
     expect((await send('GET', '/maintenance', cookie)).status).toBe(200);
     expect((await send('GET', '/subscriptions', cookie)).status).toBe(200);
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);
+    expect((await send('GET', '/meters', cookie)).status).toBe(200);
     expect((await send('GET', '/settings/shared-data/export', cookie)).status).toBe(200);
     expect((await send('GET', '/settings/email', cookie)).status).toBe(200);
     expect((await send('GET', '/unknown', cookie)).status).toBe(404);
@@ -169,6 +178,7 @@ describe('API router', () => {
       ['GET', '/maintenance'],
       ['GET', '/subscriptions'],
       ['GET', '/utilities'],
+      ['GET', '/meters'],
       ['GET', '/settings/shared-data/export'],
       ['GET', '/settings/email'],
       ['GET', '/users'],
@@ -192,7 +202,7 @@ describe('API router', () => {
     expect((await send('GET', '/settings/shared-data/export', cookie)).status).toBe(200);
   });
 
-  it('lets a finance:read role view utility bills but not change them', async () => {
+  it('lets a finance:read role view utilities and meters but not change them', async () => {
     auth.completeSetup(1, 'anna', await hashPassword('a long kitchen password'));
     db.exec(`INSERT INTO roles (id, name) VALUES (98, 'Household');
       INSERT INTO role_permissions (role_id, permission) VALUES (98, 'finance:read');
@@ -200,10 +210,14 @@ describe('API router', () => {
     const cookie = sessionCookie(1);
 
     expect((await send('GET', '/utilities', cookie)).status).toBe(200);
+    expect((await send('GET', '/meters', cookie)).status).toBe(200);
     for (const [method, path] of [
       ['POST', '/utilities'],
       ['PUT', '/utilities/1'],
       ['DELETE', '/utilities/1'],
+      ['POST', '/meters'],
+      ['PUT', '/meters/1'],
+      ['DELETE', '/meters/1'],
     ]) {
       const response = await send(method, path, cookie);
       expect(response.status, `${method} ${path}`).toBe(403);

@@ -3,6 +3,7 @@ import { MAX_DOCUMENT_BYTES, PortableDocument } from '../../shared/documents';
 import { Item } from '../../shared/item';
 import { JournalEntry } from '../../shared/journal';
 import { MaintenanceTask } from '../../shared/maintenance';
+import { MeterReading } from '../../shared/meters';
 import { RestorableSharedData, RESTORE_CONFIRMATION } from '../../shared/shared-data';
 import { Subscription } from '../../shared/subscription';
 import { UtilityEntry } from '../../shared/utility';
@@ -10,6 +11,7 @@ import { documentInputSchema } from '../documents/document-input';
 import { itemInputSchema } from '../items/item-input';
 import { journalEntryInputSchema } from '../journal/journal-input';
 import { maintenanceInputSchema } from '../maintenance/maintenance-input';
+import { meterReadingInputSchema } from '../meters/meter-input';
 import { subscriptionInputSchema } from '../subscriptions/subscription-input';
 import { utilityEntryInputSchema } from '../utilities/utility-input';
 
@@ -37,6 +39,7 @@ const envelopeSchema = z.strictObject({
   utilities: z.array(z.unknown()).max(100_000),
   documents: z.array(z.unknown()).max(100_000).optional(),
   maintenance: z.array(z.unknown()).max(100_000).optional(),
+  meterReadings: z.array(z.unknown()).max(100_000).optional(),
 });
 
 export const sharedDataRestoreInputSchema = z.strictObject({
@@ -45,7 +48,7 @@ export const sharedDataRestoreInputSchema = z.strictObject({
 });
 
 export function parsePortableData(value: unknown): RestorableSharedData {
-  const { documents, maintenance, ...envelope } = envelopeSchema.parse(value);
+  const { documents, maintenance, meterReadings, ...envelope } = envelopeSchema.parse(value);
   return {
     ...envelope,
     items: envelope.items.map(parseItem),
@@ -54,6 +57,7 @@ export function parsePortableData(value: unknown): RestorableSharedData {
     utilities: envelope.utilities.map(parseUtilityEntry),
     ...(documents !== undefined ? { documents: documents.map(parseDocument) } : {}),
     ...(maintenance !== undefined ? { maintenance: maintenance.map(parseMaintenance) } : {}),
+    ...(meterReadings !== undefined ? { meterReadings: meterReadings.map(parseMeterReading) } : {}),
   };
 }
 
@@ -106,6 +110,12 @@ function parseMaintenance(value: unknown): MaintenanceTask {
     itemName: typeof record['itemName'] === 'string' ? record['itemName'] : null,
     lastCompletedDate: z.iso.date().nullable().parse(record['lastCompletedDate']),
   };
+}
+
+function parseMeterReading(value: unknown): MeterReading {
+  const record = asRecord(value);
+  const input = meterReadingInputSchema.parse(omit(record, ['id', 'createdAt', 'updatedAt']));
+  return { ...input, ...metadata(record) };
 }
 
 function parseDocument(value: unknown): PortableDocument {

@@ -276,6 +276,17 @@ const MIGRATIONS: readonly Migration[] = [
      SELECT role_id, 'maintenance:read' FROM role_permissions WHERE permission = 'journal:read';
    INSERT OR IGNORE INTO role_permissions (role_id, permission)
      SELECT role_id, 'maintenance:write' FROM role_permissions WHERE permission = 'journal:write';`,
+  `CREATE TABLE meter_readings (
+     id INTEGER PRIMARY KEY,
+     commodity TEXT NOT NULL CHECK (commodity IN ('electricity', 'water', 'wastewater')),
+     value_milli INTEGER NOT NULL CHECK (value_milli BETWEEN 0 AND 1000000000000),
+     read_date TEXT NOT NULL,
+     notes TEXT,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL,
+     UNIQUE (commodity, read_date)
+   );
+   CREATE INDEX meter_readings_commodity_date ON meter_readings (commodity, read_date);`,
 ];
 
 export const DEFAULT_DB_PATH = 'data/domusmea.db';

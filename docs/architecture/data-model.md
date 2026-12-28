@@ -1,6 +1,6 @@
 # Data model
 
-The SQLite schema after migration 11 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
+The SQLite schema after migration 12 (`Domusmea/src/server/db.ts`). Money is integer Rappen,
 calendar dates `YYYY-MM-DD` and timestamps ISO 8601 UTC, all stored as `TEXT` or `INTEGER` (ADR
 0004). Capex is derived from `items.purchase_date` and `items.cost_rappen`; no totals are stored.
 Shared feature data remains plaintext except for encrypted credentials, sensitive operational fields,
@@ -65,6 +65,15 @@ erDiagram
     text last_completed_date "nullable"
     text notes "nullable"
     integer active "0 = paused, 1 = active"
+    text created_at
+    text updated_at
+  }
+  METER_READINGS {
+    integer id PK
+    text commodity "electricity, water or wastewater"
+    integer value_milli "cumulative thousandths of the unit"
+    text read_date "UNIQUE with commodity"
+    text notes "nullable"
     text created_at
     text updated_at
   }
@@ -152,5 +161,5 @@ erDiagram
 
 Indexes: `items_warranty_pending`, `journal_entries_date`, `journal_entries_item`,
 `documents_item`, `documents_journal_entry`, `maintenance_tasks_due`, `maintenance_tasks_item`,
-`sessions_user`, `sessions_token_lookup`,
+`meter_readings_commodity_date`, `sessions_user`, `sessions_token_lookup`,
 `users_username_lookup`, `sign_ins_user`, `utility_entries_commodity`, `utility_entries_bill`.

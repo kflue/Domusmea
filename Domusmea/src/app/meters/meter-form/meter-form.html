@@ -1,0 +1,93 @@
+<section class="mx-auto max-w-2xl">
+  <h1 class="mb-6 text-2xl font-semibold">
+    {{ isEdit() ? 'Edit meter reading' : 'New meter reading' }}
+  </h1>
+
+  @if (existing.error()) {
+    <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+      This meter reading could not be loaded. It may have been deleted.
+      <a routerLink="/meters" class="underline">Back to Meter insights</a>
+    </p>
+  } @else if (isEdit() && existing.isLoading()) {
+    <p aria-live="polite">Loading…</p>
+  } @else {
+    <form novalidate (submit)="save($event)" class="grid gap-5">
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="commodity" class="block font-medium">Commodity</label>
+          <select id="commodity" class="field" [formField]="meterForm.commodity">
+            @for (commodity of commodities; track commodity.value) {
+              <option [value]="commodity.value">{{ commodity.label }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="readDate" class="block font-medium">
+            Reading date <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="readDate"
+            type="date"
+            class="field"
+            aria-required="true"
+            aria-describedby="readDate-errors"
+            [attr.aria-invalid]="meterForm.readDate().touched() && meterForm.readDate().invalid()"
+            [formField]="meterForm.readDate"
+          />
+          <app-field-errors errorId="readDate-errors" [field]="meterForm.readDate()" />
+        </div>
+      </div>
+
+      <div>
+        <label for="value" class="block font-medium">
+          Meter reading
+          @if (selectedUnit(); as unit) {
+            ({{ unit }})
+          }
+          <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="value"
+          inputmode="decimal"
+          class="field"
+          autocomplete="off"
+          placeholder="12345.678"
+          aria-required="true"
+          aria-describedby="value-hint value-errors"
+          [attr.aria-invalid]="meterForm.value().touched() && meterForm.value().invalid()"
+          [formField]="meterForm.value"
+        />
+        <p id="value-hint" class="mt-1 text-sm text-gray-600">
+          Enter the cumulative counter value, up to three decimal places.
+        </p>
+        <app-field-errors errorId="value-errors" [field]="meterForm.value()" />
+      </div>
+
+      <div>
+        <label for="notes" class="block font-medium">Notes</label>
+        <textarea
+          id="notes"
+          rows="4"
+          class="field"
+          aria-describedby="notes-errors"
+          [attr.aria-invalid]="meterForm.notes().touched() && meterForm.notes().invalid()"
+          [formField]="meterForm.notes"
+        ></textarea>
+        <app-field-errors errorId="notes-errors" [field]="meterForm.notes()" />
+      </div>
+
+      @if (saveError()) {
+        <p role="alert" class="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+          {{ saveError() }}
+        </p>
+      }
+
+      <div class="flex gap-3">
+        <button type="submit" class="btn-primary" [disabled]="meterForm().submitting()">
+          Save
+        </button>
+        <a routerLink="/meters" class="btn-secondary">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

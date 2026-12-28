@@ -16,6 +16,8 @@ import { JournalRepository } from './journal/journal-repository';
 import { createJournalRouter } from './journal/journal-router';
 import { MaintenanceRepository } from './maintenance/maintenance-repository';
 import { createMaintenanceRouter } from './maintenance/maintenance-router';
+import { MeterRepository } from './meters/meter-repository';
+import { createMetersRouter } from './meters/meters-router';
 import { SubscriptionRepository } from './subscriptions/subscription-repository';
 import { createSubscriptionsRouter } from './subscriptions/subscriptions-router';
 import { createUtilitiesRouter } from './utilities/utilities-router';
@@ -29,6 +31,7 @@ export interface ApiServices {
   documents: () => DocumentRepository;
   journal: () => JournalRepository;
   maintenance: () => MaintenanceRepository;
+  meters: () => MeterRepository;
   subscriptions: () => SubscriptionRepository;
   utilities: () => UtilityRepository;
   emailSettings: () => EmailSettingsRepository;
@@ -100,6 +103,11 @@ export function createApiRouter(services: ApiServices): Router {
     createUtilitiesRouter(services.utilities),
   );
   router.use(
+    '/meters',
+    requirePermissions({ read: 'finance:read', write: 'finance:write' }),
+    createMetersRouter(services.meters),
+  );
+  router.use(
     '/settings/shared-data',
     requirePermissions({ read: 'settings:read', write: 'settings:write' }),
     requirePermissions({ read: 'documents:read', write: 'documents:write' }),
@@ -112,6 +120,7 @@ export function createApiRouter(services: ApiServices): Router {
         utilities: services.utilities().list(),
         documents: services.documents().listPortable(),
         maintenance: services.maintenance().list(),
+        meterReadings: services.meters().list(),
       }),
       today: services.today,
     }),

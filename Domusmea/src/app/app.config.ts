@@ -13,6 +13,7 @@ import { journalFinanceSource } from './journal/journal.finance';
 import { journalNavTopic } from './journal/journal.nav';
 import { provideNavTopic } from './layout/nav-topics';
 import { maintenanceNavTopic } from './maintenance/maintenance.nav';
+import { metersNavTopic } from './meters/meters.nav';
 import { subscriptionsFinanceSource } from './subscriptions/subscriptions.finance';
 import { subscriptionsNavTopic } from './subscriptions/subscriptions.nav';
 import { utilitiesFinanceSource } from './utilities/utilities.finance';
@@ -29,6 +30,7 @@ export const appConfig: ApplicationConfig = {
     provideNavTopic(itemsNavTopic),
     provideNavTopic(documentsNavTopic),
     provideNavTopic(utilitiesNavTopic),
+    provideNavTopic(metersNavTopic),
     provideNavTopic(subscriptionsNavTopic),
     provideNavTopic(journalNavTopic),
     provideNavTopic(maintenanceNavTopic),
