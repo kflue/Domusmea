@@ -24,8 +24,11 @@ COPY --from=build /app/package-lock.json ./package-lock.json
 # Install only production dependencies
 RUN npm ci --omit=dev
 
-# Create data directory for SQLite
-RUN mkdir -p /app/data
+# Create data directory for SQLite and a non-root user to run the server
+RUN mkdir -p /app/data \
+    && groupadd -r app \
+    && useradd -r -g app -d /app app \
+    && chown -R app:app /app
 
 # Environment defaults (overridable at runtime)
 ENV NODE_ENV=production \
@@ -34,6 +37,8 @@ ENV NODE_ENV=production \
     DB_PATH=/app/data/domusmea.db
 
 EXPOSE 4000
+
+USER app
 
 # Run the SSR server
 CMD ["node", "dist/Domusmea/server/server.mjs"]
