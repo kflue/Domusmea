@@ -160,7 +160,8 @@ function dropEarlierSessionCookie(res: Response): void {
   }
 }
 
-function isHttps(req: Request): boolean {
+/** Whether the request came over HTTPS, directly or through a proxy (`X-Forwarded-Proto`). */
+export function isHttps(req: Request): boolean {
   const forwarded = req.headers['x-forwarded-proto'];
   const proto = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0].trim();
   return req.secure || proto === 'https';
