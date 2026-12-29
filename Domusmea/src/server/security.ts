@@ -86,11 +86,21 @@ function isAllowedOrigin(origin: string, isAllowed: (hostname: string) => boolea
   }
 }
 
-/** Basic security headers for all responses; framing is denied (no clickjacking of delete). */
+/**
+ * Basic security headers for all responses; framing is denied (no clickjacking of delete).
+ * The CSP restricts every fetch directive to same-origin, blocks plugins and base-tag
+ * hijacking; `script-src`/`style-src` allow inline because Angular SSR hydration emits
+ * inline scripts and styles.
+ */
 export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+      "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
+      "base-uri 'self'; frame-ancestors 'none'",
+  );
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 };
