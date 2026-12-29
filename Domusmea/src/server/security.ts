@@ -1,4 +1,5 @@
 import { RequestHandler } from 'express';
+import { isHttps } from './auth/access-control';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -92,7 +93,7 @@ function isAllowedOrigin(origin: string, isAllowed: (hostname: string) => boolea
  * hijacking; `script-src`/`style-src` allow inline because Angular SSR hydration emits
  * inline scripts and styles.
  */
-export const securityHeaders: RequestHandler = (_req, res, next) => {
+export const securityHeaders: RequestHandler = (req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader(
@@ -102,5 +103,9 @@ export const securityHeaders: RequestHandler = (_req, res, next) => {
       "base-uri 'self'; frame-ancestors 'none'",
   );
   res.setHeader('Referrer-Policy', 'same-origin');
+  // HSTS only on HTTPS (direct or via X-Forwarded-Proto), so plain-HTTP deployments are unaffected.
+  if (isHttps(req)) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 };
